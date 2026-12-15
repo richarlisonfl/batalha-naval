@@ -3,13 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-import secrets
 from pathlib import Path
 from typing import Any
 
 from aiohttp import WSMsgType, web
 
-from servidor.game import FLEET, BOARD_SIZE, Room, Player, parse_coordinate, validate_fleet
+from servidor.game import Room, Player, parse_coordinate, validate_fleet
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = ROOT / "cliente"
@@ -41,9 +40,8 @@ def state_for(room: Room, index: int) -> dict[str, Any]:
         "incomingShots": [
             {"row": row, "col": col, "hit": hit} for (row, col), hit in incoming.items()
         ],
-        "shots": [
-            {**record, "player": record["player"]}
-            for record in room.history
+        "ownShots": [
+            {"row": row, "col": col, "hit": hit} for (row, col), hit in own.shots.items()
         ],
         "winner": room.winner,
         "endReason": room.end_reason,
@@ -183,14 +181,9 @@ async def index(_: web.Request) -> web.FileResponse:
     return web.FileResponse(CLIENT / "index.html")
 
 
-async def health(_: web.Request) -> web.Response:
-    return web.json_response({"status": "ok"})
-
-
 def create_app() -> web.Application:
     application = web.Application()
     application.router.add_get("/", index)
-    application.router.add_get("/health", health)
     application.router.add_get("/ws", websocket_handler)
     application.router.add_static("/static/", CLIENT / "static")
     return application

@@ -1,11 +1,6 @@
-# Batalha Naval Multiplayer
+# Batalha Naval
 
-Jogo de Batalha Naval para duas pessoas em navegadores diferentes, com estado e regras controlados pelo servidor Python. A comunicação usa WebSocket sobre TCP: navegadores não permitem conexões TCP brutas.
-
-## Requisitos
-
-- Python 3.10+
-- Dois navegadores conectados ao mesmo servidor
+Jogo para duas pessoas. O servidor Python controla as salas, os tabuleiros, os turnos e os disparos. O navegador se comunica com o servidor por WebSocket.
 
 ## Executar
 
@@ -14,20 +9,20 @@ python -m pip install -r requirements.txt
 python -m servidor.app
 ```
 
-Abra `http://localhost:8080` no computador que executa o servidor. Para jogar em computadores diferentes na mesma rede, o segundo jogador deve acessar `http://IP_DO_SERVIDOR:8080`. Libere a porta 8080 no firewall se necessário.
+Abra `http://localhost:8080`. Para jogar em outro computador na mesma rede, acesse `http://IP_DO_SERVIDOR:8080` e permita a conexão na porta 8080.
 
-O primeiro jogador cria uma sala e compartilha o código exibido com o segundo. Ambos posicionam manualmente a frota e confirmam antes do início da partida.
+O primeiro jogador cria uma sala e compartilha o código. O segundo entra com esse código. Cada jogador posiciona os navios e confirma a frota.
 
 ## Regras
 
-- Tabuleiro 10 × 10; cada jogador tem um porta-aviões (5), encouraçado (4), cruzador (3), submarino (3) e destroyer (2).
-- Navios devem ficar na horizontal ou vertical, sem sair do tabuleiro ou se sobrepor.
-- Os tiros são alternados; uma coordenada não pode ser atacada mais de uma vez.
-- O servidor valida os posicionamentos e tiros, mantém o estado e não revela os navios adversários.
-- Vence quem acertar todas as casas dos navios adversários. Uma desconexão durante a partida encerra o jogo e dá a vitória ao jogador conectado.
+- Tabuleiro 10 × 10; navios de 5, 4, 3, 3 e 2 casas.
+- Navios ficam na horizontal ou vertical, sem sobreposição.
+- Os jogadores alternam os disparos e não repetem coordenadas.
+- Vence quem acertar todos os navios adversários.
+- Se um jogador desconectar durante a partida, o outro vence.
 
-## Testes
+## Arquivos
 
-```bash
-python -m unittest discover -s tests -v
-```
+- `servidor/game.py`: regras e estado da partida.
+- `servidor/app.py`: servidor WebSocket e salas.
+- `cliente/`: página e código do navegador.

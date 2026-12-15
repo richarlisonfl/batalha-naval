@@ -94,7 +94,6 @@ class Room:
     turn: int = 0
     winner: int | None = None
     end_reason: str | None = None
-    history: list[dict[str, Any]] = field(default_factory=list)
 
     def all_ship_cells(self, player_index: int) -> set[Coordinate]:
         return set().union(*self.players[player_index].ships.values())
@@ -116,12 +115,6 @@ class Room:
         target_cells = self.all_ship_cells(1 - player_index)
         hit = coordinate in target_cells
         shooter.shots[coordinate] = hit
-        self.history.append({
-            "player": player_index,
-            "row": coordinate[0],
-            "col": coordinate[1],
-            "hit": hit,
-        })
         if hit and set(shooter.shots).intersection(target_cells) == target_cells:
             self.status = "finished"
             self.winner = player_index

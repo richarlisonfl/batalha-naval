@@ -3,79 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071827">
-  <title>Batalha Naval Multiplayer</title>
+  <title>Batalha Naval</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <main class="shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Batalha Naval - início"><span class="brand-mark">✦</span> MARÉ ALTA</a>
-      <span class="network"><span class="network-dot"></span><span id="connection-label">OFFLINE</span></span>
-    </header>
+  <main>
+    <h1>Batalha Naval</h1>
 
-    <section id="lobby" class="lobby">
-      <div class="intro">
-        <p class="eyebrow">JOGO DE ESTRATÉGIA · 2 JOGADORES</p>
-        <h1>O oceano<br><em>é seu campo.</em></h1>
-        <p class="intro-copy">Posicione sua frota. Leia os movimentos do adversário. Acerte primeiro, vença a batalha.</p>
-        <div class="intro-meta"><span>01 — 02 JOGADORES</span><span>10 × 10 · TABULEIRO</span></div>
-      </div>
-      <form id="join-form" class="join-card">
-        <p class="eyebrow">ENTRAR NA BATALHA</p>
-        <h2>Prepare sua tripulação</h2>
-        <label for="player-name">Seu nome</label>
-        <input id="player-name" name="name" maxlength="20" placeholder="Como quer ser chamado?" required>
-        <label for="room-code">Código da sala <span>opcional para criar</span></label>
-        <input id="room-code" name="room" maxlength="8" placeholder="Ex.: MAR123" autocomplete="off">
-        <button class="primary-button" type="submit">Criar / entrar na sala <span>↗</span></button>
-        <p class="form-note">Deixe o código vazio para criar uma sala e compartilhar o código gerado.</p>
-        <p id="lobby-error" class="error" role="alert"></p>
+    <section id="lobby">
+      <h2>Entrar em uma partida</h2>
+      <form id="join-form">
+        <label>Seu nome <input id="player-name" maxlength="20" required></label>
+        <label>Código da sala (opcional) <input id="room-code" maxlength="8"></label>
+        <button type="submit">Criar ou entrar</button>
       </form>
+      <p id="lobby-error"></p>
     </section>
 
-    <section id="game" class="game hidden">
-      <div class="game-heading">
-        <div>
-          <p class="eyebrow">SALA <strong id="room-label">----</strong></p>
-          <h1 id="game-title">Aguardando adversário</h1>
-          <p id="game-message" class="game-message" aria-live="polite">Compartilhe o código da sala para começar.</p>
-        </div>
-        <button id="leave-button" class="quiet-button" type="button">Sair da partida</button>
-      </div>
-      <div id="share-banner" class="share-banner hidden">
-        <span>Compartilhe este código com o outro jogador</span><strong id="share-code"></strong>
-        <button id="copy-code" type="button" aria-label="Copiar código">COPIAR</button>
-      </div>
-      <div id="placement-tools" class="placement-tools hidden">
-        <div class="fleet-panel">
-          <div class="tool-heading"><span class="eyebrow">SUA FROTA</span><span id="fleet-progress">0 / 5</span></div>
-          <div id="fleet-list" class="fleet-list"></div>
-        </div>
-        <div class="placement-actions">
-          <button id="orientation-button" class="secondary-button" type="button">Direção: horizontal</button>
-          <button id="confirm-fleet" class="primary-button" type="button" disabled>Confirmar frota <span>↗</span></button>
-        </div>
-      </div>
-      <div class="boards">
-        <section class="board-card">
-          <div class="board-heading"><div><p class="eyebrow">SEU TERRITÓRIO</p><h2 id="own-board-title">Sua frota</h2></div><span class="board-tag">DEFESA</span></div>
-          <div id="own-board" class="board" aria-label="Seu tabuleiro"></div>
-          <div class="legend"><span><i class="legend-ship"></i>Navio</span><span><i class="legend-hit"></i>Acerto</span><span><i class="legend-miss"></i>Água</span></div>
-        </section>
-        <section class="board-card target-card">
-          <div class="board-heading"><div><p class="eyebrow">ÁGUAS ADVERSÁRIAS</p><h2 id="target-board-title">Aguardando jogador</h2></div><span class="board-tag target-tag">ALVO</span></div>
-          <div id="target-board" class="board" aria-label="Tabuleiro adversário"></div>
-          <div class="legend"><span><i class="legend-unknown"></i>Desconhecido</span><span><i class="legend-hit"></i>Acerto</span><span><i class="legend-miss"></i>Água</span></div>
-        </section>
-      </div>
-      <section class="history-card">
-        <div class="history-heading"><p class="eyebrow">REGISTRO DE COMBATE</p><span id="turn-label">—</span></div>
-        <ol id="shot-history" class="shot-history"><li>A batalha ainda não começou.</li></ol>
+    <section id="game" class="hidden">
+      <p>Sala: <strong id="room-label"></strong></p>
+      <p id="game-message"></p>
+      <p id="share-banner" class="hidden">Compartilhe o código da sala: <strong id="share-code"></strong></p>
+      <button id="leave-button" type="button">Sair da partida</button>
+
+      <section id="placement-tools" class="hidden">
+        <h2>Posicione seus navios</h2>
+        <p id="placement-instruction"></p>
+        <button id="orientation-button" type="button">Direção: horizontal</button>
+        <button id="confirm-fleet" type="button" disabled>Confirmar frota</button>
       </section>
-    </section>
 
-    <footer><span>MARÉ ALTA <span class="footer-separator">/</span> BATALHA NAVAL MULTIPLAYER</span><span>JOGUE COM HONRA.</span></footer>
+      <div class="boards">
+        <section>
+          <h2>Seu tabuleiro</h2>
+          <div id="own-board" class="board"></div>
+        </section>
+        <section>
+          <h2 id="target-board-title">Tabuleiro adversário</h2>
+          <div id="target-board" class="board"></div>
+        </section>
+      </div>
+    </section>
   </main>
   <script src="/static/game.js" defer></script>
 </body>
