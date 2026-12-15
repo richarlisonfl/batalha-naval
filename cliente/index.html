@@ -20,6 +20,11 @@
             <p class="endereco-servidor">Servidor atual: <strong id="serv-atual"></strong></p>
             <button id="editar-servidor" type="button">Editar</button>
           </div>
+          <div class="qrcode-servidor">
+            <p>Escaneie para acessar este servidor:</p>
+            <div id="qrcode-servidor" role="img" aria-label="QR code para acessar o servidor"></div>
+            <p id="erro-qrcode-servidor" role="status"></p>
+          </div>
           <label id="rotulo-endereco-servidor" class="oculto" for="entrada-endereco-servidor">
             Endereço do servidor
             <input id="entrada-endereco-servidor" type="text" inputmode="url" autocomplete="url" placeholder="http://192.168.1.10:8080">

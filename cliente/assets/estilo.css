@@ -28,6 +28,11 @@ label { display: block; margin: 8px 0; }
   font-weight: bold;
   overflow-wrap: anywhere;
 }
+.qrcode-servidor { margin-top: 12px; }
+.qrcode-servidor p { margin: 8px 0; }
+#qrcode-servidor { width: fit-content; padding: 8px; background: white; }
+#qrcode-servidor svg { display: block; max-width: 100%; height: auto; }
+#erro-qrcode-servidor { color: #b71c1c; }
 .configuracao-servidor label { width: 100%; }
 .configuracao-servidor input { width: 100%; margin-top: 4px; }
 #erro-endereco-servidor { color: #b71c1c; }

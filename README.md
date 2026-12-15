@@ -10,6 +10,10 @@ python -m servidor.start
 
 `http://localhost:8080`
 
+O QR code do endereço do servidor é gerado no navegador usando a biblioteca
+`qrcode-generator`, carregada do jsDelivr. O endereço não é enviado ao serviço
+de CDN; é necessária conexão à internet para carregar a biblioteca.
+
 ## Testes
 
 ```bash

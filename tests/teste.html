@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador de QR Code IP</title>
+    <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+    <style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f2f2f2;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    min-height: 100vh;
+}
+
+.container {
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    text-align: center;
+    width: 350px;
+}
+
+h1 {
+    margin-bottom: 20px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+#qrcode {
+    margin-top: 20px;
+    display: flex;
+    justify-content: center;
+}
+
+    </style>
+    <main class="container">
+        <h1>Gerador de QR Code</h1>
+
+        <input
+            type="text"
+            id="ip"
+            placeholder="Digite o IP (ex: 192.168.1.10)"
+        >
+
+        <button onclick="gerarQRCode()">
+            Gerar QR Code
+        </button>
+
+        <div id="qrcode"></div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="script.js"></script>
+<script>
+
+function gerarQRCode() {
+
+    const ip = document.getElementById("ip").value;
+
+    const areaQRCode = document.getElementById("qrcode");
+
+    // Limpa o QR Code anterior
+    areaQRCode.innerHTML = "";
+
+    if (ip === "") {
+        alert("Digite um endereço IP!");
+        return;
+    }
+
+    // Monta o endereço
+    const endereco = `http://${ip}`;
+
+    // Gera o QR Code
+    new QRCode(areaQRCode, {
+        text: endereco,
+        width: 200,
+        height: 200
+    });
+}
+
+</script>
+</body>
+</html>

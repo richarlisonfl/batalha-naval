@@ -17,6 +17,28 @@ const estado = {
 
 elemento("serv-atual").textContent = estado.srv;
 
+async function atualizarQRCodeServidor() {
+  const codigo = elemento("qrcode-servidor");
+  elemento("erro-qrcode-servidor").textContent = "";
+
+  try {
+    const { default: qrcode } = await import(
+      "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/+esm"
+    );
+    const qr = qrcode(0, "M");
+    qr.addData(estado.srv);
+    qr.make();
+    codigo.innerHTML = qr.createSvgTag(5, 4);
+  } catch (erro) {
+    console.error("Erro ao gerar o QR code do servidor:", erro);
+    codigo.replaceChildren();
+    elemento("erro-qrcode-servidor").textContent =
+      "Não foi possível gerar o QR code. Verifique sua conexão com a internet.";
+  }
+}
+
+atualizarQRCodeServidor();
+
 const acoesTabuleiro = {
   disparar(linha, coluna) {
     conexao.enviar(estado.conexao, { tipo: "disparar", linha, coluna });
@@ -75,6 +97,7 @@ function salvarEnderecoServidor() {
   estado.srv = endereco;
   elemento("serv-atual").textContent = estado.srv;
   elemento("entrada-endereco-servidor").value = estado.srv;
+  atualizarQRCodeServidor();
   elemento("rotulo-endereco-servidor").classList.add("oculto");
   elemento("salvar-endereco-servidor").classList.add("oculto");
   elemento("erro-endereco-servidor").textContent = "";
