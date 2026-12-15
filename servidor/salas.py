@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import asyncio
 import json
 import logging
@@ -7,198 +8,218 @@ from typing import Any
 
 from aiohttp import WSMsgType, web
 
-from servidor.jogo import Player, Room, parse_coordinate, validate_fleet
+from servidor.jogo import Jogador, Sala, interpretar_coordenada, validar_frota
 
-logger = logging.getLogger(__name__)
+registrador = logging.getLogger(__name__)
 
-ROOM_CODE = re.compile(r"^[A-Z0-9]{4,8}$")
-rooms: dict[str, Room] = {}
-rooms_lock = asyncio.Lock()
-
-
-def player_index(room: Room, player: Player) -> int:
-    return room.players.index(player)
+PADRAO_CODIGO_SALA = re.compile(r"^[A-Z0-9]{4,8}$")
+salas: dict[str, Sala] = {}
+bloqueio_salas = asyncio.Lock()
 
 
-def state_for(room: Room, index: int) -> dict[str, Any]:
-    own = room.players[index]
-    incoming = room.players[1 - index].shots if len(room.players) == 2 else {}
-    own_ships = [
-        {"id": ship_id, "cells": [{"row": row, "col": col} for row, col in sorted(cells)]}
-        for ship_id, cells in own.ships.items()
+def indice_jogador(sala: Sala, jogador: Jogador) -> int:
+    return sala.jogadores.index(jogador)
+
+
+def montar_estado(sala: Sala, indice: int) -> dict[str, Any]:
+    jogador_proprio = sala.jogadores[indice]
+    disparos_recebidos = sala.jogadores[1 - indice].disparos if len(sala.jogadores) == 2 else {}
+    navios_proprios = [
+        {
+            "identificador": identificador,
+            "casas": [{"linha": linha, "coluna": coluna} for linha, coluna in sorted(casas)],
+        }
+        for identificador, casas in jogador_proprio.navios.items()
     ]
-    revealed_ships = []
-    if len(room.players) == 2:
-        opponent = room.players[1 - index]
-        revealed_ships = [
-            {"id": ship_id, "cells": [{"row": row, "col": col} for row, col in sorted(cells)]}
-            for ship_id, cells in opponent.ships.items()
-            if cells.issubset(own.shots)
+    navios_revelados = []
+    if len(sala.jogadores) == 2:
+        adversario = sala.jogadores[1 - indice]
+        navios_revelados = [
+            {
+                "identificador": identificador,
+                "casas": [{"linha": linha, "coluna": coluna} for linha, coluna in sorted(casas)],
+            }
+            for identificador, casas in adversario.navios.items()
+            if casas.issubset(jogador_proprio.disparos)
         ]
     return {
-        "type": "state",
-        "room": room.code,
-        "status": room.status,
-        "playerIndex": index,
-        "players": [player.name for player in room.players],
-        "ready": [bool(player.ships) for player in room.players],
-        "turn": room.turn,
-        "ownShips": own_ships,
-        "revealedShips": revealed_ships,
-        "incomingShots": [
-            {"row": row, "col": col, "hit": hit} for (row, col), hit in incoming.items()
+        "tipo": "estado",
+        "codigoSala": sala.codigo,
+        "fase": sala.fase,
+        "indiceJogador": indice,
+        "jogadores": [jogador.nome for jogador in sala.jogadores],
+        "pronto": [bool(jogador.navios) for jogador in sala.jogadores],
+        "vez": sala.vez,
+        "naviosProprios": navios_proprios,
+        "naviosRevelados": navios_revelados,
+        "disparosRecebidos": [
+            {"linha": linha, "coluna": coluna, "acertou": acertou}
+            for (linha, coluna), acertou in disparos_recebidos.items()
         ],
-        "ownShots": [
-            {"row": row, "col": col, "hit": hit} for (row, col), hit in own.shots.items()
+        "disparosRealizados": [
+            {"linha": linha, "coluna": coluna, "acertou": acertou}
+            for (linha, coluna), acertou in jogador_proprio.disparos.items()
         ],
-        "winner": room.winner,
-        "endReason": room.end_reason,
+        "vencedor": sala.vencedor,
+        "motivoFim": sala.motivo_fim,
     }
 
 
-async def send_json(ws: web.WebSocketResponse, payload: dict[str, Any]) -> None:
-    if not ws.closed:
-        await ws.send_str(json.dumps(payload))
+async def enviar_json(conexao: web.WebSocketResponse, dados: dict[str, Any]) -> None:
+    if not conexao.closed:
+        await conexao.send_str(json.dumps(dados))
 
 
-async def broadcast(room: Room) -> None:
+async def transmitir_estado(sala: Sala) -> None:
     await asyncio.gather(*(
-        send_json(player.ws, state_for(room, index))
-        for index, player in enumerate(room.players)
-        if player.connected
+        enviar_json(jogador.conexao, montar_estado(sala, indice))
+        for indice, jogador in enumerate(sala.jogadores)
+        if jogador.conectado
     ))
 
 
-async def reject(ws: web.WebSocketResponse, message: str) -> None:
-    logger.warning("Ação recusada: %s", message)
-    await send_json(ws, {"type": "error", "message": message})
+async def recusar(conexao: web.WebSocketResponse, mensagem: str) -> None:
+    registrador.warning("Ação recusada: %s", mensagem)
+    await enviar_json(conexao, {"tipo": "erro", "mensagem": mensagem})
 
 
-async def join_room(ws: web.WebSocketResponse, payload: dict[str, Any]) -> tuple[Room, Player] | None:
-    code = payload.get("room")
-    name = payload.get("name")
-    if not isinstance(code, str) or not ROOM_CODE.fullmatch(code):
-        await reject(ws, "O código da sala deve ter de 4 a 8 letras ou números.")
+async def entrar_na_sala(
+    conexao: web.WebSocketResponse,
+    dados: dict[str, Any],
+) -> tuple[Sala, Jogador] | None:
+    codigo = dados.get("codigoSala")
+    nome = dados.get("nome")
+    if not isinstance(codigo, str) or not PADRAO_CODIGO_SALA.fullmatch(codigo):
+        await recusar(conexao, "O código da sala deve ter de 4 a 8 letras ou números.")
         return None
-    if not isinstance(name, str) or not name.strip():
-        await reject(ws, "Informe um nome para entrar na sala.")
+    if not isinstance(nome, str) or not nome.strip():
+        await recusar(conexao, "Informe um nome para entrar na sala.")
         return None
 
-    code = code.upper()
-    async with rooms_lock:
-        room = rooms.get(code)
-        if room is None:
-            room = Room(code=code)
-            rooms[code] = room
-        if len(room.players) >= 2 or room.status == "finished":
-            await reject(ws, "Essa sala já está cheia ou encerrada.")
+    codigo = codigo.upper()
+    async with bloqueio_salas:
+        sala = salas.get(codigo)
+        if sala is None:
+            sala = Sala(codigo=codigo)
+            salas[codigo] = sala
+        if len(sala.jogadores) >= 2 or sala.fase == "encerrada":
+            await recusar(conexao, "Essa sala já está cheia ou encerrada.")
             return None
-        player = Player(name=name.strip()[:20], ws=ws)
-        room.players.append(player)
-        logger.info("Jogador %d entrou na sala %s", len(room.players), code)
-        if len(room.players) == 2:
-            room.status = "placing"
-            logger.info("Os dois jogadores entraram na sala %s", code)
+        jogador = Jogador(nome=nome.strip()[:20], conexao=conexao)
+        sala.jogadores.append(jogador)
+        registrador.info("Jogador %d entrou na sala %s", len(sala.jogadores), codigo)
+        if len(sala.jogadores) == 2:
+            sala.fase = "posicionando"
+            registrador.info("Os dois jogadores entraram na sala %s", codigo)
 
-    await send_json(ws, {"type": "joined", "room": code})
-    await broadcast(room)
-    return room, player
+    await enviar_json(conexao, {"tipo": "entrou", "codigoSala": codigo})
+    await transmitir_estado(sala)
+    return sala, jogador
 
 
-async def handle_message(room: Room, player: Player, payload: Any) -> None:
-    if not isinstance(payload, dict):
-        await reject(player.ws, "Mensagem inválida.")
+async def tratar_mensagem(sala: Sala, jogador: Jogador, dados: Any) -> None:
+    if not isinstance(dados, dict):
+        await recusar(jogador.conexao, "Mensagem inválida.")
         return
 
-    index = player_index(room, player)
-    message_type = payload.get("type")
-    if message_type == "place":
-        if room.status != "placing":
-            await reject(player.ws, "Ainda não é possível posicionar os navios.")
+    indice = indice_jogador(sala, jogador)
+    tipo_mensagem = dados.get("tipo")
+    if tipo_mensagem == "posicionar":
+        if sala.fase != "posicionando":
+            await recusar(jogador.conexao, "Ainda não é possível posicionar os navios.")
             return
-        if player.ships:
-            await reject(player.ws, "A frota já foi confirmada.")
+        if jogador.navios:
+            await recusar(jogador.conexao, "A frota já foi confirmada.")
             return
-        ships, error = validate_fleet(payload.get("ships"))
-        if error:
-            await reject(player.ws, error)
+        navios, erro = validar_frota(dados.get("navios"))
+        if erro:
+            await recusar(jogador.conexao, erro)
             return
-        player.ships = ships or {}
-        logger.info("Jogador %d confirmou a frota na sala %s", index + 1, room.code)
-        if all(member.ships for member in room.players):
-            room.status = "playing"
-            room.turn = 0
-            logger.info("Partida iniciada na sala %s", room.code)
-        await broadcast(room)
+        jogador.navios = navios or {}
+        registrador.info("Jogador %d confirmou a frota na sala %s", indice + 1, sala.codigo)
+        if all(membro.navios for membro in sala.jogadores):
+            sala.fase = "em_andamento"
+            sala.vez = 0
+            registrador.info("Partida iniciada na sala %s", sala.codigo)
+        await transmitir_estado(sala)
         return
 
-    if message_type == "fire":
-        coordinate = parse_coordinate(payload)
-        if coordinate is None:
-            await reject(player.ws, "Coordenada inválida.")
+    if tipo_mensagem == "disparar":
+        coordenada = interpretar_coordenada(dados)
+        if coordenada is None:
+            await recusar(jogador.conexao, "Coordenada inválida.")
             return
-        hit, error = room.shoot(index, coordinate)
-        if error:
-            await reject(player.ws, error)
+        acertou, erro = sala.disparar(indice, coordenada)
+        if erro:
+            await recusar(jogador.conexao, erro)
             return
-        casa = f"{chr(65 + coordinate[1])}{coordinate[0] + 1}"
-        resultado = "acerto" if hit else "água"
-        logger.info("Jogador %d disparou em %s na sala %s: %s", index + 1, casa, room.code, resultado)
-        if room.status == "finished":
-            logger.info("Jogador %d venceu a partida na sala %s", index + 1, room.code)
-        elif hit:
-            logger.info("Jogador %d continua jogando", index + 1)
+        casa = f"{chr(65 + coordenada[1])}{coordenada[0] + 1}"
+        resultado = "acerto" if acertou else "água"
+        registrador.info(
+            "Jogador %d disparou em %s na sala %s: %s",
+            indice + 1,
+            casa,
+            sala.codigo,
+            resultado,
+        )
+        if sala.fase == "encerrada":
+            registrador.info("Jogador %d venceu a partida na sala %s", indice + 1, sala.codigo)
+        elif acertou:
+            registrador.info("Jogador %d continua jogando", indice + 1)
         else:
-            logger.info("Vez passada para o jogador %d", 2 - index)
-        await broadcast(room)
+            registrador.info("Vez passada para o jogador %d", 2 - indice)
+        await transmitir_estado(sala)
         return
 
-    await reject(player.ws, "Ação desconhecida.")
+    await recusar(jogador.conexao, "Ação desconhecida.")
 
 
-async def websocket(request: web.Request) -> web.WebSocketResponse:
-    ws = web.WebSocketResponse(heartbeat=25, max_msg_size=64 * 1024)
-    await ws.prepare(request)
-    logger.info("Nova conexão WebSocket")
-    room: Room | None = None
-    player: Player | None = None
+async def atender_websocket(requisicao: web.Request) -> web.WebSocketResponse:
+    conexao = web.WebSocketResponse(heartbeat=25, max_msg_size=64 * 1024)
+    await conexao.prepare(requisicao)
+    registrador.info("Nova conexão WebSocket")
+    sala: Sala | None = None
+    jogador: Jogador | None = None
 
     try:
-        async for message in ws:
-            if message.type == WSMsgType.TEXT:
+        async for mensagem in conexao:
+            if mensagem.type == WSMsgType.TEXT:
                 try:
-                    payload = json.loads(message.data)
+                    dados = json.loads(mensagem.data)
                 except json.JSONDecodeError:
-                    await reject(ws, "JSON inválido.")
+                    await recusar(conexao, "JSON inválido.")
                     continue
-                if room is None:
-                    if isinstance(payload, dict) and payload.get("type") == "join":
-                        joined = await join_room(ws, payload)
-                        if joined:
-                            room, player = joined
+                if sala is None:
+                    if isinstance(dados, dict) and dados.get("tipo") == "entrar":
+                        entrada = await entrar_na_sala(conexao, dados)
+                        if entrada:
+                            sala, jogador = entrada
                         else:
-                            await ws.close()
+                            await conexao.close()
                     else:
-                        await reject(ws, "Entre em uma sala antes de jogar.")
-                elif player is not None:
-                    await handle_message(room, player, payload)
-            elif message.type == WSMsgType.ERROR:
-                logger.warning("Erro no WebSocket: %s", ws.exception())
+                        await recusar(conexao, "Entre em uma sala antes de jogar.")
+                elif jogador is not None:
+                    await tratar_mensagem(sala, jogador, dados)
+            elif mensagem.type == WSMsgType.ERROR:
+                registrador.warning("Erro no WebSocket: %s", conexao.exception())
     finally:
-        if room is not None and player is not None:
-            player.connected = False
-            index = player_index(room, player)
-            logger.info("Jogador %d desconectou da sala %s", index + 1, room.code)
-            connected = [member for member in room.players if member.connected]
-            if room.status != "finished" and connected:
-                room.status = "finished"
-                room.winner = player_index(room, connected[0])
-                room.end_reason = "disconnect"
-                logger.info("Partida encerrada por desconexão; jogador %d venceu", room.winner + 1)
-                await broadcast(room)
-            if not connected:
-                async with rooms_lock:
-                    if rooms.get(room.code) is room:
-                        del rooms[room.code]
-                        logger.info("Sala %s removida", room.code)
-    return ws
+        if sala is not None and jogador is not None:
+            jogador.conectado = False
+            indice = indice_jogador(sala, jogador)
+            registrador.info("Jogador %d desconectou da sala %s", indice + 1, sala.codigo)
+            conectados = [membro for membro in sala.jogadores if membro.conectado]
+            if sala.fase != "encerrada" and conectados:
+                sala.fase = "encerrada"
+                sala.vencedor = indice_jogador(sala, conectados[0])
+                sala.motivo_fim = "desconexao"
+                registrador.info(
+                    "Partida encerrada por desconexão; jogador %d venceu",
+                    sala.vencedor + 1,
+                )
+                await transmitir_estado(sala)
+            if not conectados:
+                async with bloqueio_salas:
+                    if salas.get(sala.codigo) is sala:
+                        del salas[sala.codigo]
+                        registrador.info("Sala %s removida", sala.codigo)
+    return conexao

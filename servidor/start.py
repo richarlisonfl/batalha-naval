@@ -3,31 +3,40 @@ from pathlib import Path
 
 from aiohttp import web
 
-from servidor.jogo import FLEET
-from servidor.salas import websocket
+from servidor.jogo import FROTA
+from servidor.salas import atender_websocket
 
-CLIENT = Path(__file__).resolve().parent.parent / "cliente"
+PASTA_CLIENTE = Path(__file__).resolve().parent.parent / "cliente"
+CABECALHOS_CORS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Private-Network": "true",
+}
 
-async def index(_: web.Request) -> web.FileResponse:
-    return web.FileResponse(CLIENT / "index.html")
+async def pagina_inicial(_: web.Request) -> web.FileResponse:
+    return web.FileResponse(PASTA_CLIENTE / "index.html")
 
-async def fleet_config(_: web.Request) -> web.Response:
+async def configuracao_frota(_: web.Request) -> web.Response:
     return web.json_response(
-        list(FLEET.values()),
-        headers={"Cache-Control": "no-store"},
+        list(FROTA.values()),
+        headers={"Cache-Control": "no-store", **CABECALHOS_CORS},
     )
 
-def create_app() -> web.Application:
-    app = web.Application()
-    app.router.add_get("/", index)
-    app.router.add_get("/api/fleet", fleet_config)
-    app.router.add_get("/ws", websocket)
-    app.router.add_static("/assets/", CLIENT / "assets")
-    return app
+async def preflight_frota(_: web.Request) -> web.Response:
+    return web.Response(status=204, headers=CABECALHOS_CORS)
+
+def criar_aplicacao() -> web.Application:
+    aplicacao = web.Application()
+    aplicacao.router.add_get("/", pagina_inicial)
+    aplicacao.router.add_get("/api/frota", configuracao_frota)
+    aplicacao.router.add_options("/api/frota", preflight_frota)
+    aplicacao.router.add_get("/ws", atender_websocket)
+    aplicacao.router.add_static("/assets/", PASTA_CLIENTE / "assets")
+    return aplicacao
 
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    web.run_app(create_app(), host="0.0.0.0", port=8080)
+    web.run_app(criar_aplicacao(), host="0.0.0.0", port=8080)

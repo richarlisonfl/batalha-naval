@@ -1,320 +1,414 @@
-const SIZE = 10;
-const LETTERS = "ABCDEFGHIJ";
-const element = (id) => document.getElementById(id);
+const TAMANHO_TABULEIRO = 10;
+const LETRAS = "ABCDEFGHIJ";
+const obterElemento = (identificador) => document.getElementById(identificador);
 
 let frota = [];
-let socket;
-let state;
+let conexao;
+let estadoPartida;
 let vertical = false;
-let placements = new Map();
-let selectedShipId = null;
-let hasJoined = false;
+let posicionamentos = new Map();
+let identificadorNavioSelecionado = null;
+let entrouNaPartida = false;
+let enderecoServidor = location.origin;
 
-const frotaCarregada = fetch("/api/fleet", { cache: "no-store" })
-  .then((response) => {
-    if (!response.ok) throw new Error("Não foi possível carregar a frota.");
-    return response.json();
-  })
-  .then((dados) => {
-    if (!Array.isArray(dados) || dados.length === 0) {
-      throw new Error("O arquivo da frota está vazio ou inválido.");
-    }
-    frota = dados;
-    renderLegend();
-  })
-  .catch((error) => {
-    console.error("Erro ao carregar a frota:", error);
-    element("erro-entrada").textContent = "Não foi possível carregar os navios.";
+obterElemento("endereco-servidor-atual").textContent = enderecoServidor;
+
+// Comunicação entre o navegador e o servidor.
+function conectar(nome, codigo, enderecoBase) {
+  const enderecoWebSocket = new URL("/ws", enderecoBase);
+  enderecoWebSocket.protocol = enderecoWebSocket.protocol === "https:" ? "wss:" : "ws:";
+  conexao = new WebSocket(enderecoWebSocket.href);
+  conexao.addEventListener("open", () => {
+    conexao.send(JSON.stringify({ tipo: "entrar", codigoSala: codigo, nome }));
   });
-
-function renderLegend() {
-  const entries = [
-    ...frota.map((ship) => ({
-      label: `Navio: ${ship.nome}`,
-      className: "navio",
-      color: ship.cor,
-    })),
-    { label: "Tiro que acertou", className: "acerto", marker: "X" },
-    { label: "Tiro que errou (água)", className: "agua", marker: "·" },
-    {
-      label: "Navio afundado",
-      className: "navio-afundado",
-      color: frota[0].cor,
-      marker: "X",
-    },
-  ];
-  const list = element("itens-legenda");
-  list.replaceChildren();
-
-  entries.forEach((entry) => {
-    const item = document.createElement("li");
-    const square = document.createElement("span");
-    square.className = `legenda-quadrado ${entry.className}`;
-    square.setAttribute("aria-hidden", "true");
-    if (entry.color) square.style.setProperty("--cor-navio", entry.color);
-    if (entry.marker) square.textContent = entry.marker;
-
-    const meaning = document.createElement("span");
-    meaning.textContent = entry.label;
-    item.append(square, meaning);
-    list.append(item);
-  });
-}
-
-function connect(name, code) {
-  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  socket = new WebSocket(`${scheme}//${location.host}/ws`);
-  socket.addEventListener("open", () => {
-    socket.send(JSON.stringify({ type: "join", room: code, name }));
-  });
-  socket.addEventListener("message", (event) => {
-    const message = JSON.parse(event.data);
-    if (message.type === "error") {
-      element(hasJoined ? "mensagem" : "erro-entrada").textContent = message.message;
-    } else if (message.type === "joined") {
-      hasJoined = true;
-      element("codigo-sala").textContent = message.room;
-      element("codigo-compartilhado").textContent = message.room;
-      element("inicio").classList.add("oculto");
-      element("partida").classList.remove("oculto");
-    } else if (message.type === "state") {
-      state = message;
-      render();
+  conexao.addEventListener("message", (evento) => {
+    const dados = JSON.parse(evento.data);
+    if (dados.tipo === "erro") {
+      obterElemento(entrouNaPartida ? "mensagem" : "erro-entrada").textContent = dados.mensagem;
+    } else if (dados.tipo === "entrou") {
+      entrouNaPartida = true;
+      obterElemento("codigo-sala").textContent = dados.codigoSala;
+      obterElemento("codigo-compartilhado").textContent = dados.codigoSala;
+      obterElemento("inicio").classList.add("oculto");
+      obterElemento("partida").classList.remove("oculto");
+    } else if (dados.tipo === "estado") {
+      estadoPartida = dados;
+      desenharTela();
     }
   });
-  socket.addEventListener("error", () => {
-    element("erro-entrada").textContent = "Não foi possível conectar ao servidor.";
+  conexao.addEventListener("error", () => {
+    obterElemento("erro-entrada").textContent = "Não foi possível conectar ao servidor.";
   });
-  socket.addEventListener("close", () => {
-    if (hasJoined && state?.status !== "finished") {
-      element("mensagem").textContent = "Conexão encerrada.";
+  conexao.addEventListener("close", () => {
+    if (entrouNaPartida && estadoPartida?.fase !== "encerrada") {
+      obterElemento("mensagem").textContent = "Conexão encerrada.";
     }
   });
 }
 
-function render() {
-  const opponent = state.players[1 - state.playerIndex] || "Aguardando adversário";
-  element("titulo-tabuleiro-inimigo").textContent = `Tabuleiro de ${opponent}`;
-  element("aviso-codigo").classList.toggle("oculto", state.players.length !== 1);
+async function carregarFrota(enderecoBase) {
+  const resposta = await fetch(new URL("/api/frota", enderecoBase));
+  if (!resposta.ok) throw new Error("Não foi possível carregar a frota.");
 
-  if (state.status === "waiting") {
-    element("mensagem").textContent = "Aguardando o segundo jogador.";
-  } else if (state.status === "placing") {
-    element("mensagem").textContent = state.ready[state.playerIndex]
+  const dados = await resposta.json();
+  if (!Array.isArray(dados) || dados.length === 0) {
+    throw new Error("O arquivo da frota está vazio ou inválido.");
+  }
+
+  frota = dados;
+  desenharLegenda();
+}
+
+function normalizarEnderecoServidor(valor) {
+  let endereco;
+  try {
+    endereco = new URL(valor.trim());
+  } catch {
+    return null;
+  }
+
+  if (!["http:", "https:"].includes(endereco.protocol)
+    || endereco.username
+    || endereco.password
+    || endereco.pathname !== "/"
+    || endereco.search
+    || endereco.hash) {
+    return null;
+  }
+  return endereco.origin;
+}
+
+function salvarEnderecoServidor() {
+  const endereco = normalizarEnderecoServidor(
+    obterElemento("entrada-endereco-servidor").value,
+  );
+  if (!endereco) {
+    obterElemento("erro-endereco-servidor").textContent =
+      "Informe um endereço completo, como http://192.168.1.10:8080.";
+    return false;
+  }
+
+  enderecoServidor = endereco;
+  obterElemento("endereco-servidor-atual").textContent = enderecoServidor;
+  obterElemento("entrada-endereco-servidor").value = enderecoServidor;
+  obterElemento("rotulo-endereco-servidor").classList.add("oculto");
+  obterElemento("salvar-endereco-servidor").classList.add("oculto");
+  obterElemento("erro-endereco-servidor").textContent = "";
+  return true;
+}
+
+// Converte o estado recebido em mensagens e tabuleiros visíveis.
+function desenharTela() {
+  const adversario = estadoPartida.jogadores[1 - estadoPartida.indiceJogador] || "Aguardando adversário";
+  obterElemento("titulo-tabuleiro-inimigo").textContent = `Tabuleiro de ${adversario}`;
+  obterElemento("aviso-codigo").classList.toggle("oculto", estadoPartida.jogadores.length !== 1);
+
+  if (estadoPartida.fase === "aguardando") {
+    obterElemento("mensagem").textContent = "Aguardando o segundo jogador.";
+  } else if (estadoPartida.fase === "posicionando") {
+    obterElemento("mensagem").textContent = estadoPartida.pronto[estadoPartida.indiceJogador]
       ? "Frota confirmada. Aguardando o adversário."
       : "Coloque os navios no seu tabuleiro.";
-  } else if (state.status === "playing") {
-    element("mensagem").textContent = state.turn === state.playerIndex
+  } else if (estadoPartida.fase === "em_andamento") {
+    obterElemento("mensagem").textContent = estadoPartida.vez === estadoPartida.indiceJogador
       ? "Sua vez: escolha uma casa no tabuleiro adversário."
-      : `Vez de ${opponent}.`;
+      : `Vez de ${adversario}.`;
   } else {
-    element("mensagem").textContent = state.endReason === "disconnect"
-      ? (state.winner === state.playerIndex ? "O adversário saiu. Você venceu!" : "Partida encerrada.")
-      : (state.winner === state.playerIndex ? "Você venceu!" : "Sua frota foi destruída.");
+    obterElemento("mensagem").textContent = estadoPartida.motivoFim === "desconexao"
+      ? (estadoPartida.vencedor === estadoPartida.indiceJogador ? "O adversário saiu. Você venceu!" : "Partida encerrada.")
+      : (estadoPartida.vencedor === estadoPartida.indiceJogador ? "Você venceu!" : "Sua frota foi destruída.");
   }
 
-  const canPlace = state.status === "placing" && !state.ready[state.playerIndex];
-  element("posicionamento").classList.toggle("oculto", !canPlace);
-  if (canPlace) renderPlacementTools();
-  renderBoards(canPlace);
+  const podePosicionar = estadoPartida.fase === "posicionando"
+    && !estadoPartida.pronto[estadoPartida.indiceJogador];
+  obterElemento("posicionamento").classList.toggle("oculto", !podePosicionar);
+  if (podePosicionar) desenharControlesPosicionamento();
+  desenharTabuleiros(podePosicionar);
 }
 
-function renderPlacementTools() {
-  const ship = currentShip();
-  element("instrucao-navio").textContent = ship
-    ? `Posicione ${ship.nome} (${ship.tamanho} casas). Clique em um navio no tabuleiro para reposicioná-lo.`
+function desenharControlesPosicionamento() {
+  const navio = navioAtual();
+  obterElemento("instrucao-navio").textContent = navio
+    ? `Posicione ${navio.nome} (${navio.tamanho} casas). Clique em um navio no tabuleiro para reposicioná-lo.`
     : "Sua frota está pronta.";
-  renderFleetQueue();
-  const direction = vertical ? "vertical" : "horizontal";
-  element("botao-direcao").setAttribute("aria-label", `Direção ${direction}`);
-  element("texto-direcao").textContent = direction;
-  element("seta-direcao").textContent = vertical ? "↓" : "→";
-  element("confirmar-frota").disabled = placements.size !== frota.length;
+  desenharFilaFrota();
+  const direcao = vertical ? "vertical" : "horizontal";
+  obterElemento("botao-direcao").setAttribute("aria-label", `Direção ${direcao}`);
+  obterElemento("texto-direcao").textContent = direcao;
+  obterElemento("seta-direcao").textContent = vertical ? "↓" : "→";
+  obterElemento("confirmar-frota").disabled = posicionamentos.size !== frota.length;
 }
 
-function currentShip() {
-  return frota.find((ship) => ship.id === selectedShipId)
-    || frota.find((ship) => !placements.has(ship.id));
+function navioAtual() {
+  return frota.find((navio) => navio.identificador === identificadorNavioSelecionado)
+    || frota.find((navio) => !posicionamentos.has(navio.identificador));
 }
 
-function renderFleetQueue() {
-  const queue = element("fila-navios");
-  queue.replaceChildren();
+function desenharFilaFrota() {
+  const fila = obterElemento("fila-navios");
+  fila.replaceChildren();
 
-  frota.forEach((ship, index) => {
+  frota.forEach((navio) => {
     const item = document.createElement("li");
-    const isCurrent = ship.id === currentShip()?.id;
-    const isPlaced = placements.has(ship.id);
-    const status = isPlaced ? "Posicionado" : "Na fila";
-    item.className = `navio-fila ${isCurrent ? "atual" : isPlaced ? "posicionado" : "aguardando"}`;
-    item.setAttribute("aria-label", `${ship.nome}, ${isCurrent ? "selecionado" : status.toLowerCase()}`);
-    if (isCurrent) {
+    const eAtual = navio.identificador === navioAtual()?.identificador;
+    const estaPosicionado = posicionamentos.has(navio.identificador);
+    const situacao = estaPosicionado ? "Posicionado" : "Na fila";
+    item.className = `navio-fila ${eAtual ? "atual" : estaPosicionado ? "posicionado" : "aguardando"}`;
+    item.setAttribute("aria-label", `${navio.nome}, ${eAtual ? "selecionado" : situacao.toLowerCase()}`);
+    if (eAtual) {
       item.setAttribute("aria-current", "step");
-      item.style.setProperty("--cor-navio", ship.cor);
+      item.style.setProperty("--cor-navio", navio.cor);
     }
 
-    const preview = document.createElement("span");
-    preview.className = "previa-navio";
-    for (let cell = 0; cell < ship.tamanho; cell += 1) {
-      const segment = document.createElement("span");
-      segment.className = "segmento-navio";
-      preview.append(segment);
+    const previa = document.createElement("span");
+    previa.className = "previa-navio";
+    for (let indiceCasa = 0; indiceCasa < navio.tamanho; indiceCasa += 1) {
+      const segmento = document.createElement("span");
+      segmento.className = "segmento-navio";
+      previa.append(segmento);
     }
 
-    const name = document.createElement("span");
-    name.className = "nome-navio";
-    name.textContent = ship.nome;
+    const nome = document.createElement("span");
+    nome.className = "nome-navio";
+    nome.textContent = navio.nome;
 
-    item.append(preview, name);
-    if (!isCurrent && isPlaced) {
-      const label = document.createElement("span");
-      label.className = "status-navio";
-      label.textContent = status;
-      item.append(label);
+    item.append(previa, nome);
+    if (!eAtual && estaPosicionado) {
+      const rotulo = document.createElement("span");
+      rotulo.className = "estado-navio";
+      rotulo.textContent = situacao;
+      item.append(rotulo);
     }
-    queue.append(item);
+    fila.append(item);
   });
 }
 
-function renderBoards(canPlace) {
-  const ownShips = !canPlace && state.ownShips.length
-    ? state.ownShips.flatMap((ship) => ship.cells.map((cell) => ({ ...cell, id: ship.id })))
-    : [...placements.entries()].flatMap(([id, cells]) => cells.map((cell) => ({ ...cell, id })));
-  const revealedShips = state.revealedShips.flatMap(
-    (ship) => ship.cells.map((cell) => ({ ...cell, id: ship.id })),
+function desenharTabuleiros(podePosicionar) {
+  const naviosProprios = !podePosicionar && estadoPartida.naviosProprios.length
+    ? estadoPartida.naviosProprios.flatMap(
+      (navio) => navio.casas.map((casa) => ({ ...casa, identificador: navio.identificador })),
+    )
+    : [...posicionamentos.entries()].flatMap(
+      ([identificador, casas]) => casas.map((casa) => ({ ...casa, identificador })),
+    );
+  const naviosRevelados = estadoPartida.naviosRevelados.flatMap(
+    (navio) => navio.casas.map((casa) => ({ ...casa, identificador: navio.identificador })),
   );
-  const incomingShots = new Map(
-    state.incomingShots.map(({ row, col, hit }) => [`${row},${col}`, hit]),
+  const disparosRecebidos = new Map(
+    estadoPartida.disparosRecebidos.map(
+      ({ linha, coluna, acertou }) => [`${linha},${coluna}`, acertou],
+    ),
   );
-  const ownShots = new Map(
-    state.ownShots.map(({ row, col, hit }) => [`${row},${col}`, hit]),
+  const disparosRealizados = new Map(
+    estadoPartida.disparosRealizados.map(
+      ({ linha, coluna, acertou }) => [`${linha},${coluna}`, acertou],
+    ),
   );
-  const canFire = state.status === "playing" && state.turn === state.playerIndex;
-  const targetBoard = element("tabuleiro-inimigo");
-  targetBoard.classList.toggle("disponivel", canFire);
-  targetBoard.classList.toggle("aguardando", state.status === "playing" && !canFire);
+  const podeAtirar = estadoPartida.fase === "em_andamento"
+    && estadoPartida.vez === estadoPartida.indiceJogador;
+  const tabuleiroAlvo = obterElemento("tabuleiro-inimigo");
+  tabuleiroAlvo.classList.toggle("disponivel", podeAtirar);
+  tabuleiroAlvo.classList.toggle(
+    "aguardando",
+    estadoPartida.fase === "em_andamento" && !podeAtirar,
+  );
 
-  drawBoard(element("tabuleiro-proprio"), ownShips, incomingShots, false, canPlace);
-  drawBoard(targetBoard, revealedShips, ownShots, true, false);
+  desenharTabuleiro(
+    obterElemento("tabuleiro-proprio"),
+    naviosProprios,
+    disparosRecebidos,
+    false,
+    podePosicionar,
+  );
+  desenharTabuleiro(tabuleiroAlvo, naviosRevelados, disparosRealizados, true, false);
 }
 
-function drawBoard(board, ships, shots, isTarget, canPlace) {
-  board.replaceChildren();
-  board.append(document.createElement("span"));
-  for (const letter of LETTERS) {
-    const label = document.createElement("span");
-    label.className = "coordenada";
-    label.textContent = letter;
-    board.append(label);
+function desenharTabuleiro(tabuleiro, navios, disparos, ehAlvo, podePosicionar) {
+  tabuleiro.replaceChildren();
+  tabuleiro.append(document.createElement("span"));
+  for (const letra of LETRAS) {
+    const rotulo = document.createElement("span");
+    rotulo.className = "coordenada";
+    rotulo.textContent = letra;
+    tabuleiro.append(rotulo);
   }
 
-  for (let row = 0; row < SIZE; row += 1) {
-    const label = document.createElement("span");
-    label.className = "coordenada";
-    label.textContent = row + 1;
-    board.append(label);
+  for (let linha = 0; linha < TAMANHO_TABULEIRO; linha += 1) {
+    const rotulo = document.createElement("span");
+    rotulo.className = "coordenada";
+    rotulo.textContent = linha + 1;
+    tabuleiro.append(rotulo);
 
-    for (let col = 0; col < SIZE; col += 1) {
-      const key = `${row},${col}`;
-      const cell = document.createElement("button");
-      cell.className = "casa";
-      cell.type = "button";
-      cell.setAttribute("aria-label", `${LETTERS[col]}${row + 1}`);
-      const ship = ships.find((shipCell) => shipCell.row === row && shipCell.col === col);
-      if (ship) {
-        cell.classList.add("navio");
-        const dadosNavio = frota.find((item) => item.id === ship.id);
-        cell.style.setProperty("--cor-navio", dadosNavio.cor);
+    for (let coluna = 0; coluna < TAMANHO_TABULEIRO; coluna += 1) {
+      const chave = `${linha},${coluna}`;
+      const casa = document.createElement("button");
+      casa.className = "casa";
+      casa.type = "button";
+      casa.setAttribute("aria-label", `${LETRAS[coluna]}${linha + 1}`);
+      const navio = navios.find(
+        (item) => item.linha === linha && item.coluna === coluna,
+      );
+      if (navio) {
+        casa.classList.add("navio");
+        const dadosNavio = frota.find((item) => item.identificador === navio.identificador);
+        casa.style.setProperty("--cor-navio", dadosNavio.cor);
       }
-      if (shots.has(key)) {
-        const acertou = shots.get(key);
-        cell.classList.add(acertou ? "acerto" : "agua");
-        if (isTarget && ship && acertou) cell.classList.add("navio-afundado");
-        cell.textContent = acertou ? "X" : "·";
+      if (disparos.has(chave)) {
+        const acertou = disparos.get(chave);
+        casa.classList.add(acertou ? "acerto" : "agua");
+        if (ehAlvo && navio && acertou) casa.classList.add("navio-afundado");
+        casa.textContent = acertou ? "X" : "·";
       }
 
-      if (isTarget) {
-        cell.disabled = state.status !== "playing"
-          || state.turn !== state.playerIndex
-          || shots.has(key);
-        cell.addEventListener("click", () => send({ type: "fire", row, col }));
+      if (ehAlvo) {
+        casa.disabled = estadoPartida.fase !== "em_andamento"
+          || estadoPartida.vez !== estadoPartida.indiceJogador
+          || disparos.has(chave);
+        casa.addEventListener(
+          "click",
+          () => enviar({ tipo: "disparar", linha, coluna }),
+        );
       } else {
-        cell.disabled = !canPlace;
-        if (canPlace && ship) {
-          const shipName = frota.find((item) => item.id === ship.id).nome;
-          cell.setAttribute("aria-label", `${LETTERS[col]}${row + 1}, ${shipName}; clique para reposicionar`);
-          cell.addEventListener("click", () => selectShipForReposition(ship.id));
-        } else if (canPlace) {
-          cell.addEventListener("click", () => placeShip(row, col));
+        casa.disabled = !podePosicionar;
+        if (podePosicionar && navio) {
+          const nomeNavio = frota.find(
+            (item) => item.identificador === navio.identificador,
+          ).nome;
+          casa.setAttribute(
+            "aria-label",
+            `${LETRAS[coluna]}${linha + 1}, ${nomeNavio}; clique para reposicionar`,
+          );
+          casa.addEventListener("click", () => selecionarNavioParaReposicionar(navio.identificador));
+        } else if (podePosicionar) {
+          casa.addEventListener("click", () => posicionarNavio(linha, coluna));
         }
       }
-      board.append(cell);
+      tabuleiro.append(casa);
     }
   }
 }
 
-function selectShipForReposition(shipId) {
-  if (!placements.has(shipId)) return;
-  placements.delete(shipId);
-  selectedShipId = shipId;
-  render();
+function desenharLegenda() {
+  const itens = [
+    ...frota.map((navio) => ({
+      significado: `Navio: ${navio.nome}`,
+      classe: "navio",
+      cor: navio.cor,
+    })),
+    { significado: "Tiro que acertou", classe: "acerto", marcador: "X" },
+    { significado: "Tiro que errou (água)", classe: "agua", marcador: "·" },
+    {
+      significado: "Navio afundado",
+      classe: "navio-afundado",
+      cor: frota[0].cor,
+      marcador: "X",
+    },
+  ];
+  const lista = obterElemento("itens-legenda");
+  lista.replaceChildren();
+
+  itens.forEach((itemLegenda) => {
+    const item = document.createElement("li");
+    const quadrado = document.createElement("span");
+    quadrado.className = `legenda-quadrado ${itemLegenda.classe}`;
+    quadrado.setAttribute("aria-hidden", "true");
+    if (itemLegenda.cor) quadrado.style.setProperty("--cor-navio", itemLegenda.cor);
+    if (itemLegenda.marcador) quadrado.textContent = itemLegenda.marcador;
+
+    const significado = document.createElement("span");
+    significado.textContent = itemLegenda.significado;
+    item.append(quadrado, significado);
+    lista.append(item);
+  });
 }
 
-function placeShip(row, col) {
-  const ship = currentShip();
-  if (!ship) return;
+// Ações de posicionamento e envio de mensagens.
+function selecionarNavioParaReposicionar(identificadorNavio) {
+  if (!posicionamentos.has(identificadorNavio)) return;
+  posicionamentos.delete(identificadorNavio);
+  identificadorNavioSelecionado = identificadorNavio;
+  desenharTela();
+}
 
-  const cells = Array.from({ length: ship.tamanho }, (_, offset) => ({
-    row: row + (vertical ? offset : 0),
-    col: col + (vertical ? 0 : offset),
+function posicionarNavio(linha, coluna) {
+  const navio = navioAtual();
+  if (!navio) return;
+
+  const casas = Array.from({ length: navio.tamanho }, (_, deslocamento) => ({
+    linha: linha + (vertical ? deslocamento : 0),
+    coluna: coluna + (vertical ? 0 : deslocamento),
   }));
-  const occupied = [...placements.values()].flat();
-  if (cells.some((cell) => cell.row >= SIZE || cell.col >= SIZE)) {
-    element("instrucao-navio").textContent = "O navio não cabe nessa posição. Escolha outra casa.";
+  const casasOcupadas = [...posicionamentos.values()].flat();
+  if (casas.some(
+    (casa) => casa.linha >= TAMANHO_TABULEIRO || casa.coluna >= TAMANHO_TABULEIRO,
+  )) {
+    obterElemento("instrucao-navio").textContent = "O navio não cabe nessa posição. Escolha outra casa.";
     return;
   }
-  if (cells.some((cell) => occupied.some(
-    (other) => other.row === cell.row && other.col === cell.col,
+  if (casas.some((casa) => casasOcupadas.some(
+    (outraCasa) => outraCasa.linha === casa.linha && outraCasa.coluna === casa.coluna,
   ))) {
-    element("instrucao-navio").textContent = "Navios não podem se sobrepor. Escolha outra casa.";
+    obterElemento("instrucao-navio").textContent = "Navios não podem se sobrepor. Escolha outra casa.";
     return;
   }
 
-  placements.set(ship.id, cells);
-  selectedShipId = null;
-  render();
+  posicionamentos.set(navio.identificador, casas);
+  identificadorNavioSelecionado = null;
+  desenharTela();
 }
 
-function send(message) {
-  if (socket.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(message));
+function enviar(dados) {
+  if (conexao.readyState === WebSocket.OPEN) {
+    conexao.send(JSON.stringify(dados));
   }
 }
 
-element("formulario-entrada").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  await frotaCarregada;
-  if (frota.length === 0) return;
+// Eventos que iniciam as ações da interface.
+obterElemento("formulario-entrada").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const editorEndereco = obterElemento("rotulo-endereco-servidor");
+  if (!editorEndereco.classList.contains("oculto") && !salvarEnderecoServidor()) return;
 
-  const name = element("nome-jogador").value.trim();
-  const code = element("codigo-informado").value.trim().toUpperCase()
+  const nome = obterElemento("nome-jogador").value.trim();
+  const codigo = obterElemento("codigo-informado").value.trim().toUpperCase()
     || Math.random().toString(36).slice(2, 8).toUpperCase()
     || "SALA";
-  element("codigo-informado").value = code;
-  connect(name, code);
+  obterElemento("codigo-informado").value = codigo;
+  try {
+    await carregarFrota(enderecoServidor);
+  } catch (erro) {
+    console.error("Erro ao carregar a frota do servidor selecionado:", erro);
+    obterElemento("erro-entrada").textContent =
+      "Não foi possível carregar os navios desse servidor.";
+    return;
+  }
+  conectar(nome, codigo, enderecoServidor);
 });
 
-element("botao-direcao").addEventListener("click", () => {
+obterElemento("editar-servidor").addEventListener("click", () => {
+  obterElemento("entrada-endereco-servidor").value = enderecoServidor;
+  obterElemento("rotulo-endereco-servidor").classList.remove("oculto");
+  obterElemento("salvar-endereco-servidor").classList.remove("oculto");
+  obterElemento("erro-endereco-servidor").textContent = "";
+  obterElemento("entrada-endereco-servidor").focus();
+});
+
+obterElemento("salvar-endereco-servidor").addEventListener("click", salvarEnderecoServidor);
+
+obterElemento("botao-direcao").addEventListener("click", () => {
   vertical = !vertical;
-  renderPlacementTools();
+  desenharControlesPosicionamento();
 });
 
-element("confirmar-frota").addEventListener("click", () => {
-  const ships = frota.map((ship) => ({ id: ship.id, cells: placements.get(ship.id) }));
-  send({ type: "place", ships });
+obterElemento("confirmar-frota").addEventListener("click", () => {
+  const navios = frota.map((navio) => ({
+    identificador: navio.identificador,
+    casas: posicionamentos.get(navio.identificador),
+  }));
+  enviar({ tipo: "posicionar", navios });
 });
 
-element("botao-sair").addEventListener("click", () => {
-  socket.close();
+obterElemento("botao-sair").addEventListener("click", () => {
+  conexao.close();
   location.reload();
 });

@@ -5,118 +5,118 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-BOARD_SIZE = 10
-FLEET_FILE = Path(__file__).resolve().parent.parent / "cliente" / "assets" / "frota.json"
-with FLEET_FILE.open(encoding="utf-8") as file:
-    FLEET = {ship["id"]: ship for ship in json.load(file)}
+TAMANHO_TABULEIRO = 10
+ARQUIVO_FROTA = Path(__file__).resolve().parent.parent / "cliente" / "assets" / "frota.json"
+with ARQUIVO_FROTA.open(encoding="utf-8") as arquivo:
+    FROTA = {navio["identificador"]: navio for navio in json.load(arquivo)}
 
-Coordinate = tuple[int, int]
+Coordenada = tuple[int, int]
 
 
-def parse_coordinate(value: Any) -> Coordinate | None:
-    if not isinstance(value, dict):
+def interpretar_coordenada(valor: Any) -> Coordenada | None:
+    if not isinstance(valor, dict):
         return None
-    row, col = value.get("row"), value.get("col")
-    if type(row) is not int or type(col) is not int:
+    linha, coluna = valor.get("linha"), valor.get("coluna")
+    if type(linha) is not int or type(coluna) is not int:
         return None
-    if not (0 <= row < BOARD_SIZE and 0 <= col < BOARD_SIZE):
+    if not (0 <= linha < TAMANHO_TABULEIRO and 0 <= coluna < TAMANHO_TABULEIRO):
         return None
-    return row, col
+    return linha, coluna
 
 
-def validate_fleet(ships: Any) -> tuple[dict[str, set[Coordinate]] | None, str | None]:
-    if not isinstance(ships, list) or len(ships) != len(FLEET):
-        return None, f"A frota deve conter exatamente {len(FLEET)} navios."
+def validar_frota(navios: Any) -> tuple[dict[str, set[Coordenada]] | None, str | None]:
+    if not isinstance(navios, list) or len(navios) != len(FROTA):
+        return None, f"A frota deve conter exatamente {len(FROTA)} navios."
 
-    placed: dict[str, set[Coordinate]] = {}
-    occupied: set[Coordinate] = set()
+    posicionados: dict[str, set[Coordenada]] = {}
+    ocupadas: set[Coordenada] = set()
 
-    for ship in ships:
-        if not isinstance(ship, dict):
+    for navio in navios:
+        if not isinstance(navio, dict):
             return None, "Formato de navio inválido."
-        ship_id = ship.get("id")
-        if not isinstance(ship_id, str) or ship_id not in FLEET or ship_id in placed:
+        identificador = navio.get("identificador")
+        if not isinstance(identificador, str) or identificador not in FROTA or identificador in posicionados:
             return None, "Navio desconhecido ou repetido."
 
-        raw_cells = ship.get("cells")
-        if not isinstance(raw_cells, list):
+        casas_brutas = navio.get("casas")
+        if not isinstance(casas_brutas, list):
             return None, "As coordenadas do navio são inválidas."
-        cells: list[Coordinate] = []
-        for raw_cell in raw_cells:
-            coordinate = parse_coordinate(raw_cell)
-            if coordinate is None:
+        casas: list[Coordenada] = []
+        for casa_bruta in casas_brutas:
+            coordenada = interpretar_coordenada(casa_bruta)
+            if coordenada is None:
                 return None, "Há uma coordenada fora do tabuleiro."
-            cells.append(coordinate)
+            casas.append(coordenada)
 
-        expected_size = FLEET[ship_id]["tamanho"]
-        if len(cells) != expected_size or len(set(cells)) != expected_size:
-            return None, f"{FLEET[ship_id]['nome']} deve ocupar {expected_size} casas distintas."
+        tamanho_esperado = FROTA[identificador]["tamanho"]
+        if len(casas) != tamanho_esperado or len(set(casas)) != tamanho_esperado:
+            return None, f"{FROTA[identificador]['nome']} deve ocupar {tamanho_esperado} casas distintas."
 
-        rows = {row for row, _ in cells}
-        cols = {col for _, col in cells}
-        if len(rows) != 1 and len(cols) != 1:
+        linhas = {linha for linha, _ in casas}
+        colunas = {coluna for _, coluna in casas}
+        if len(linhas) != 1 and len(colunas) != 1:
             return None, "Os navios devem ficar na horizontal ou vertical."
-        ordered = sorted(cells)
-        if len(rows) == 1:
-            contiguous = [col for _, col in ordered]
+        ordenadas = sorted(casas)
+        if len(linhas) == 1:
+            sequenciais = [coluna for _, coluna in ordenadas]
         else:
-            contiguous = [row for row, _ in ordered]
-        if contiguous != list(range(contiguous[0], contiguous[0] + expected_size)):
+            sequenciais = [linha for linha, _ in ordenadas]
+        if sequenciais != list(range(sequenciais[0], sequenciais[0] + tamanho_esperado)):
             return None, "As casas de cada navio devem ser consecutivas."
 
-        cell_set = set(cells)
-        if occupied.intersection(cell_set):
+        conjunto_casas = set(casas)
+        if ocupadas.intersection(conjunto_casas):
             return None, "Os navios não podem se sobrepor."
-        occupied.update(cell_set)
-        placed[ship_id] = cell_set
+        ocupadas.update(conjunto_casas)
+        posicionados[identificador] = conjunto_casas
 
-    if set(placed) != set(FLEET):
+    if set(posicionados) != set(FROTA):
         return None, "A frota está incompleta."
-    return placed, None
+    return posicionados, None
 
 
 @dataclass
-class Player:
-    name: str
-    ws: Any
-    ships: dict[str, set[Coordinate]] = field(default_factory=dict)
-    shots: dict[Coordinate, bool] = field(default_factory=dict)
-    connected: bool = True
+class Jogador:
+    nome: str
+    conexao: Any
+    navios: dict[str, set[Coordenada]] = field(default_factory=dict)
+    disparos: dict[Coordenada, bool] = field(default_factory=dict)
+    conectado: bool = True
 
 
 @dataclass
-class Room:
-    code: str
-    players: list[Player] = field(default_factory=list)
-    status: str = "waiting"
-    turn: int = 0
-    winner: int | None = None
-    end_reason: str | None = None
+class Sala:
+    codigo: str
+    jogadores: list[Jogador] = field(default_factory=list)
+    fase: str = "aguardando"
+    vez: int = 0
+    vencedor: int | None = None
+    motivo_fim: str | None = None
 
-    def all_ship_cells(self, player_index: int) -> set[Coordinate]:
-        return set().union(*self.players[player_index].ships.values())
+    def todas_as_casas_dos_navios(self, indice_jogador: int) -> set[Coordenada]:
+        return set().union(*self.jogadores[indice_jogador].navios.values())
 
-    def shoot(self, player_index: int, coordinate: Coordinate) -> tuple[bool | None, str | None]:
-        if self.status != "playing":
+    def disparar(self, indice_jogador: int, coordenada: Coordenada) -> tuple[bool | None, str | None]:
+        if self.fase != "em_andamento":
             return None, "A partida ainda não está em andamento."
-        row, col = coordinate
-        if type(row) is not int or type(col) is not int or not (
-            0 <= row < BOARD_SIZE and 0 <= col < BOARD_SIZE
+        linha, coluna = coordenada
+        if type(linha) is not int or type(coluna) is not int or not (
+            0 <= linha < TAMANHO_TABULEIRO and 0 <= coluna < TAMANHO_TABULEIRO
         ):
             return None, "Coordenada inválida."
-        if self.turn != player_index:
+        if self.vez != indice_jogador:
             return None, "Não é a sua vez."
-        shooter = self.players[player_index]
-        if coordinate in shooter.shots:
+        atirador = self.jogadores[indice_jogador]
+        if coordenada in atirador.disparos:
             return None, "Essa coordenada já foi atacada."
 
-        target_cells = self.all_ship_cells(1 - player_index)
-        hit = coordinate in target_cells
-        shooter.shots[coordinate] = hit
-        if hit:
-            if set(shooter.shots).intersection(target_cells) == target_cells:
-                self.status = "finished"
-                self.winner = player_index
+        casas_alvo = self.todas_as_casas_dos_navios(1 - indice_jogador)
+        acertou = coordenada in casas_alvo
+        atirador.disparos[coordenada] = acertou
+        if acertou:
+            if set(atirador.disparos).intersection(casas_alvo) == casas_alvo:
+                self.fase = "encerrada"
+                self.vencedor = indice_jogador
         else:
-            self.turn = 1 - player_index
-        return hit, None
+            self.vez = 1 - indice_jogador
+        return acertou, None
