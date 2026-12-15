@@ -10,6 +10,12 @@ python -m servidor.start
 
 `http://localhost:8080`
 
+## Testes
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 
 ## Regras
 
