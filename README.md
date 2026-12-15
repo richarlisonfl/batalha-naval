@@ -10,7 +10,6 @@ python -m servidor.start
 
 `http://localhost:8080`
 
-Na tela de entrada, use **Editar** ao lado do endereço do servidor para conectar a outro servidor. Informe o endereço completo, incluindo `http://` ou `https://`.
 
 ## Regras
 
@@ -28,6 +27,10 @@ Na tela de entrada, use **Editar** ao lado do endereço do servidor para conecta
 - `servidor/jogo.py`: regras e estado da partida.
 - `servidor/salas.py`: salas e mensagens WebSocket.
 - `servidor/start.py`: rotas e inicialização do servidor.
-- `cliente/`: página e código do navegador.
+- `cliente/assets/jogo.js`: coordena as ações e o estado da interface.
+- `cliente/assets/conexao.js`: carrega a frota e gerencia a conexão WebSocket.
+- `cliente/assets/montar-frota.js`: organiza a montagem e o reposicionamento da frota.
+- `cliente/assets/tabuleiro.js`: desenha os tabuleiros, a fila de navios e a legenda.
 
-servidor/jogo.py → servidor/salas.py → cliente/assets/jogo.js → servidor/start.py
+Fluxo da partida: `jogo.js` → `conexao.js` ↔ `salas.py` → `servidor/jogo.py`.
+O `jogo.js` também coordena `montar-frota.js` e `tabuleiro.js`.
