@@ -7,7 +7,7 @@ from typing import Any
 
 from aiohttp import WSMsgType, web
 
-from servidor.game import Player, Room, parse_coordinate, validate_fleet
+from servidor.jogo import Player, Room, parse_coordinate, validate_fleet
 
 logger = logging.getLogger(__name__)
 

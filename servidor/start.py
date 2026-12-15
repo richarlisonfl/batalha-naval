@@ -3,7 +3,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from servidor.game import FLEET
+from servidor.jogo import FLEET
 from servidor.salas import websocket
 
 CLIENT = Path(__file__).resolve().parent.parent / "cliente"

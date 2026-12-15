@@ -6,7 +6,7 @@ Jogo para duas pessoas. O servidor Python controla as salas, os tabuleiros, os t
 
 ```bash
 python -m pip install -r requirements.txt
-python -m servidor.app
+python -m servidor.start
 ```
 
 Abra `http://localhost:8080`. Para jogar em outro computador na mesma rede, acesse `http://IP_DO_SERVIDOR:8080` e permita a conexão na porta 8080.
@@ -28,7 +28,7 @@ Os tamanhos e as cores dos navios ficam em `cliente/assets/frota.json`. O servid
 
 ## Arquivos
 
-- `servidor/game.py`: regras e estado da partida.
+- `servidor/jogo.py`: regras e estado da partida.
 - `servidor/salas.py`: salas e mensagens WebSocket.
-- `servidor/app.py`: rotas e inicialização do servidor.
+- `servidor/start.py`: rotas e inicialização do servidor.
 - `cliente/`: página e código do navegador.
