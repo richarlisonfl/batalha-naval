@@ -24,7 +24,7 @@ O servidor mostra no terminal quando jogadores entram, confirmam a frota, dispar
 - Vence quem acertar todos os navios adversários.
 - Se um jogador desconectar durante a partida, o outro vence.
 
-Os tamanhos e as cores dos navios ficam em `cliente/static/frota.json`. O servidor compartilha essa configuração com os dois jogadores e precisa ser reiniciado depois de qualquer alteração no arquivo.
+Os tamanhos e as cores dos navios ficam em `cliente/assets/frota.json`. O servidor compartilha essa configuração com os dois jogadores e precisa ser reiniciado depois de qualquer alteração no arquivo.
 
 ## Arquivos
 

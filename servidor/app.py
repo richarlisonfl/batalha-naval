@@ -22,7 +22,7 @@ def create_app() -> web.Application:
     app.router.add_get("/", index)
     app.router.add_get("/api/fleet", fleet_config)
     app.router.add_get("/ws", websocket)
-    app.router.add_static("/static/", CLIENT / "static")
+    app.router.add_static("/assets/", CLIENT / "assets")
     return app
 
 if __name__ == "__main__":

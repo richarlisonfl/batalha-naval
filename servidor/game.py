@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 BOARD_SIZE = 10
-FLEET_FILE = Path(__file__).resolve().parent.parent / "cliente" / "static" / "frota.json"
+FLEET_FILE = Path(__file__).resolve().parent.parent / "cliente" / "assets" / "frota.json"
 with FLEET_FILE.open(encoding="utf-8") as file:
     FLEET = {ship["id"]: ship for ship in json.load(file)}
 
