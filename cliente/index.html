@@ -12,29 +12,31 @@
 
     <section id="inicio">
       <h2>Entrar em uma partida</h2>
-      <form id="formulario-entrada">
-        <label>Seu nome <input id="nome-jogador" maxlength="40" required></label>
-        <label>Código da sala (opcional) <input id="codigo-informado" maxlength="8"></label>
-        <div class="configuracao-servidor">
-          <div class="linha-servidor">
-            <p class="endereco-servidor">Servidor atual: <strong id="serv-atual"></strong></p>
-            <button id="editar-servidor" type="button">Editar</button>
+      <div class="inicio-layout">
+        <form id="formulario-entrada">
+          <div class="configuracao-servidor">
+            <div class="linha-servidor">
+              <p class="endereco-servidor">Servidor atual: <strong id="serv-atual"></strong></p>
+              <button id="editar-servidor" type="button">Editar</button>
+            </div>
+            <label id="rotulo-endereco-servidor" class="oculto" for="entrada-endereco-servidor">
+              Endereço do servidor
+              <input id="entrada-endereco-servidor" type="text" inputmode="url" autocomplete="url" placeholder="http://192.168.1.10:8080">
+            </label>
+            <button id="salvar-endereco-servidor" class="oculto" type="button">Salvar endereço</button>
+            <p id="erro-endereco-servidor"></p>
           </div>
-          <div class="qrcode-servidor">
-            <p>Escaneie para acessar este servidor:</p>
-            <div id="qrcode-servidor" role="img" aria-label="QR code para acessar o servidor"></div>
-            <p id="erro-qrcode-servidor" role="status"></p>
-          </div>
-          <label id="rotulo-endereco-servidor" class="oculto" for="entrada-endereco-servidor">
-            Endereço do servidor
-            <input id="entrada-endereco-servidor" type="text" inputmode="url" autocomplete="url" placeholder="http://192.168.1.10:8080">
-          </label>
-          <button id="salvar-endereco-servidor" class="oculto" type="button">Salvar endereço</button>
-          <p id="erro-endereco-servidor"></p>
+          <label>Seu nome <input id="nome-jogador" maxlength="40" required></label>
+          <label>Código da sala (opcional) <input id="codigo-informado" maxlength="8"></label>
+          <button type="submit">Criar ou entrar</button>
+          <p id="erro-entrada"></p>
+        </form>
+        <div class="qrcode-servidor">
+          <p>Escaneie para acessar este servidor:</p>
+          <div id="qrcode-servidor" role="img" aria-label="QR code para acessar o servidor"></div>
+          <p id="erro-qrcode-servidor" role="status"></p>
         </div>
-        <button type="submit">Criar ou entrar</button>
-      </form>
-      <p id="erro-entrada"></p>
+      </div>
     </section>
 
     <section id="partida" class="oculto">

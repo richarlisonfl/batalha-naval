@@ -1,46 +1,109 @@
+:root {
+  color-scheme: dark;
+  --ink: #071827;
+  --panel: #0d2233;
+  --panel-light: #122b3e;
+  --line: #244054;
+  --muted: #91a6b6;
+  --paper: #eff5f5;
+  --teal: #58d1bd;
+  --orange: #ff8e64;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+
 body {
   width: 100%;
   max-width: 1000px;
   margin: 20px auto;
   padding: 0 16px;
-  font: 16px Arial, sans-serif;
-  color: #222;
-  background: #f4f4f4;
+  color: var(--paper);
+  background: var(--ink);
+  font: 16px var(--sans);
 }
 
-* { box-sizing: border-box; box-shadow: none; }
-section, input, button { border: 0; }
-input { border: 1px solid #777; }
+* { box-sizing: border-box; }
+
+main > h1 {
+  margin: 32px 0;
+  color: var(--teal);
+  font: 700 clamp(1.8rem, 5vw, 2.6rem) var(--mono);
+  letter-spacing: -0.06em;
+}
+
+section, input, button { border: 1px solid var(--line); }
 
 section {
   min-width: 0;
   margin: 16px 0;
   padding: 16px;
-  background: white;
+  border-radius: 12px;
+  background: var(--panel);
 }
 
-label { display: block; margin: 8px 0; }
-.configuracao-servidor { margin: 12px 0; }
-.linha-servidor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+h2 { color: var(--paper); }
+
+#inicio {
+  max-width: 800px;
+  padding: clamp(20px, 5vw, 36px);
+  border-color: var(--line);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 18%);
+}
+
+#inicio h2 { margin-top: 0; text-align: center; }
+
+.inicio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(200px, 0.85fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 40px);
+}
+
+#formulario-entrada { text-align: center; }
+
+label { display: block; margin: 14px 0; color: var(--muted); font-size: 0.9rem; text-align: left; }
+.configuracao-servidor { margin: 0 0 20px; }
+.linha-servidor { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .endereco-servidor {
   margin: 8px 0;
-  color: #2e7d32;
-  font-weight: bold;
+  color: var(--teal);
+  font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
-.qrcode-servidor { margin-top: 12px; }
+.linha-servidor button, #salvar-endereco-servidor {
+  padding: 5px 8px;
+  font-size: 0.75rem;
+}
+.qrcode-servidor { min-width: 0; margin-top: 0; color: var(--muted); text-align: center; }
 .qrcode-servidor p { margin: 8px 0; }
-#qrcode-servidor { width: fit-content; padding: 8px; background: white; }
+#qrcode-servidor { width: fit-content; max-width: 100%; margin: 12px auto; padding: 8px; border-radius: 6px; background: white; }
 #qrcode-servidor svg { display: block; max-width: 100%; height: auto; }
-#erro-qrcode-servidor { color: #b71c1c; }
+#erro-qrcode-servidor, #erro-endereco-servidor, #erro-entrada { color: var(--orange); }
 .configuracao-servidor label { width: 100%; }
 .configuracao-servidor input { width: 100%; margin-top: 4px; }
-#erro-endereco-servidor { color: #b71c1c; }
-input, button { padding: 8px; }
-button { cursor: pointer; }
-button:disabled { cursor: default; }
+#nome-jogador, #codigo-informado { display: block; width: 100%; }
+#formulario-entrada > button[type="submit"] { display: block; margin: 20px auto 0; }
+input, button { padding: 10px 12px; border-radius: 6px; font: inherit; }
+input {
+  margin-top: 4px;
+  color: var(--paper);
+  background: var(--ink);
+}
+input:focus-visible, button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+button {
+  color: var(--ink);
+  background: var(--teal);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+button:hover:enabled { background: #7ce0d0; transform: translateY(-1px); }
+button:disabled { color: var(--muted); background: var(--panel-light); cursor: default; }
 #msg, #instrucao-navio {
-  color: #2e7d32;
+  color: var(--teal);
   font-size: 1.1rem;
   font-weight: bold;
 }
@@ -52,8 +115,7 @@ button:disabled { cursor: default; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid #777;
-  border-radius: 0;
+  border-radius: 8px;
   text-align: center;
   white-space: normal;
   vertical-align: top;
@@ -65,11 +127,11 @@ button:disabled { cursor: default; }
   gap: 12px;
 }
 .icone-posicionamento { font-size: 2rem; line-height: 1; }
-#confirmar-frota:enabled { border: 2px solid #2e7d32; }
+#confirmar-frota:enabled { border: 2px solid var(--teal); }
 .oculto { display: none; }
 .tabuleiros { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .tabuleiros > section { text-align: center; }
-.area-propria { background: whitesmoke; }
+.area-propria { background: var(--panel-light); }
 .tabuleiro {
   display: grid;
   width: 100%;
@@ -79,13 +141,13 @@ button:disabled { cursor: default; }
   max-width: 420px;
 }
 .coordenada, .casa { aspect-ratio: 1; text-align: center; }
-.coordenada { display: grid; place-items: center; font-size: 12px; }
-.casa { min-width: 0; padding: 0; }
-.tabuleiro-proprio .casa { background: #bbdefb; }
+.coordenada { display: grid; place-items: center; color: var(--muted); font: 12px var(--mono); }
+.casa { min-width: 0; padding: 0; border: 0; border-radius: 2px; }
+.tabuleiro-proprio .casa { background: #1d4052; }
 .tabuleiro-proprio .casa.navio { background: var(--cor-navio); }
 .tabuleiro-proprio .casa.navio:not(:disabled) { cursor: pointer; }
-.tabuleiro-proprio .casa.acerto { background: #e53935; color: white; }
-.tabuleiro-proprio .casa.agua { background: #ddd; }
+.tabuleiro-proprio .casa.acerto { background: var(--orange); color: var(--ink); }
+.tabuleiro-proprio .casa.agua { background: #344a59; }
 .fila-navios {
   display: flex;
   flex-wrap: wrap;
@@ -102,29 +164,32 @@ button:disabled { cursor: default; }
   flex-direction: column;
   gap: 5px;
   padding: 8px;
-  border-radius: 4px;
-  background: #eee;
-  color: #666;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-light);
+  color: var(--muted);
   font-size: 13px;
   text-align: center;
 }
 .previa-navio { display: flex; gap: 2px; }
-.segmento-navio { width: 14px; height: 14px; background: #bdbdbd; }
+.segmento-navio { width: 14px; height: 14px; background: #415665; }
 .navio-fila.atual {
-  background: #e8f1fb;
-  color: #222;
+  color: var(--paper);
   outline: 2px solid var(--cor-navio);
 }
 .navio-fila.atual .segmento-navio { background: var(--cor-navio); }
 .nome-navio { font-weight: bold; }
 .tabuleiro-inimigo .casa.navio-afundado {
   background: var(--cor-navio);
-  color: white;
+  color: var(--ink);
   font-weight: bold;
 }
-.tabuleiro-inimigo.disponivel .casa:not(.acerto):not(.agua) { background: #90caf9; }
-.tabuleiro-inimigo.aguardando .casa:not(.acerto):not(.agua) { background: #e0e0e0; }
-.tabuleiro-inimigo .casa.agua { background: #ffcc80; color: #6d4c41; }
+.tabuleiro-inimigo.disponivel .casa:not(.acerto):not(.agua) {
+  background: #1d4052;
+}
+.tabuleiro-inimigo.disponivel .casa:not(.acerto):not(.agua):hover { background: #286178; }
+.tabuleiro-inimigo.aguardando .casa:not(.acerto):not(.agua) { background: #203443; }
+.tabuleiro-inimigo .casa.agua { background: #344a59; color: var(--muted); }
 .legenda { margin-top: 12px; }
 .legenda h2 { text-align: center; }
 .itens-legenda {
@@ -143,16 +208,17 @@ button:disabled { cursor: default; }
   flex: 0 0 24px;
   place-items: center;
   padding: 0;
+  border-radius: 3px;
 }
-.legenda-quadrado.agua { background: #ffcc80; color: #6d4c41; }
+.legenda-quadrado.agua { background: #344a59; color: var(--muted); }
 .legenda-quadrado.navio-afundado {
   background: var(--cor-navio);
-  color: white;
+  color: var(--ink);
   font-weight: bold;
 }
 .navio { background: var(--cor-navio); }
-.acerto { background: #e53935; color: white; font-weight: bold; }
-.agua { background: #ddd; }
+.acerto { background: var(--orange); color: var(--ink); font-weight: bold; }
+.agua { background: #344a59; }
 
 @media (min-width: 651px) and (max-width: 1100px) {
   #partida { padding: 12px; }
@@ -163,7 +229,12 @@ button:disabled { cursor: default; }
 
 @media (max-width: 650px) {
   body { margin: 8px auto; padding: 0 8px; }
+  main > h1 { margin: 24px 0; }
   section { margin: 10px 0; padding: 12px; }
+  #botao-sair { margin-bottom: 12px; }
+  #inicio { padding: 20px; }
+  .inicio-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .qrcode-servidor { padding-top: 12px; border-top: 1px solid var(--line); }
   .tabuleiros { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .tabuleiros > section { margin: 0; padding: 10px; }
   .tabuleiro { max-width: min(100%, 48vh, 420px); gap: 1px; }
