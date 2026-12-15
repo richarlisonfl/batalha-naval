@@ -1,16 +1,14 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 BOARD_SIZE = 10
-FLEET = {
-    "carrier": ("Porta-aviões", 5),
-    "battleship": ("Encouraçado", 4),
-    "cruiser": ("Cruzador", 3),
-    "submarine": ("Submarino", 3),
-    "destroyer": ("Destroyer", 2),
-}
+FLEET_FILE = Path(__file__).resolve().parent.parent / "cliente" / "static" / "frota.json"
+with FLEET_FILE.open(encoding="utf-8") as file:
+    FLEET = {ship["id"]: ship for ship in json.load(file)}
 
 Coordinate = tuple[int, int]
 
@@ -28,7 +26,7 @@ def parse_coordinate(value: Any) -> Coordinate | None:
 
 def validate_fleet(ships: Any) -> tuple[dict[str, set[Coordinate]] | None, str | None]:
     if not isinstance(ships, list) or len(ships) != len(FLEET):
-        return None, "A frota deve conter exatamente cinco navios."
+        return None, f"A frota deve conter exatamente {len(FLEET)} navios."
 
     placed: dict[str, set[Coordinate]] = {}
     occupied: set[Coordinate] = set()
@@ -50,9 +48,9 @@ def validate_fleet(ships: Any) -> tuple[dict[str, set[Coordinate]] | None, str |
                 return None, "Há uma coordenada fora do tabuleiro."
             cells.append(coordinate)
 
-        expected_size = FLEET[ship_id][1]
+        expected_size = FLEET[ship_id]["tamanho"]
         if len(cells) != expected_size or len(set(cells)) != expected_size:
-            return None, f"{FLEET[ship_id][0]} deve ocupar {expected_size} casas distintas."
+            return None, f"{FLEET[ship_id]['nome']} deve ocupar {expected_size} casas distintas."
 
         rows = {row for row, _ in cells}
         cols = {col for _, col in cells}
@@ -115,9 +113,10 @@ class Room:
         target_cells = self.all_ship_cells(1 - player_index)
         hit = coordinate in target_cells
         shooter.shots[coordinate] = hit
-        if hit and set(shooter.shots).intersection(target_cells) == target_cells:
-            self.status = "finished"
-            self.winner = player_index
+        if hit:
+            if set(shooter.shots).intersection(target_cells) == target_cells:
+                self.status = "finished"
+                self.winner = player_index
         else:
             self.turn = 1 - player_index
         return hit, None

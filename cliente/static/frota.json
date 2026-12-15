@@ -1,0 +1,32 @@
+[
+  {
+    "id": "porta-avioes",
+    "nome": "Porta-aviões",
+    "tamanho": 5,
+    "cor": "#1565c0"
+  },
+  {
+    "id": "encouracado",
+    "nome": "Encouraçado",
+    "tamanho": 4,
+    "cor": "#2e7d32"
+  },
+  {
+    "id": "cruzador",
+    "nome": "Cruzador",
+    "tamanho": 3,
+    "cor": "#ef6c00"
+  },
+  {
+    "id": "submarino",
+    "nome": "Submarino",
+    "tamanho": 2,
+    "cor": "#8e24aa"
+  },
+  {
+    "id": "contratorpedeiro",
+    "nome": "Contratorpedeiro",
+    "tamanho": 1,
+    "cor": "#00838f"
+  }
+]

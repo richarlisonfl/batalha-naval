@@ -10,41 +10,54 @@
   <main>
     <h1>Batalha Naval</h1>
 
-    <section id="lobby">
+    <section id="inicio">
       <h2>Entrar em uma partida</h2>
-      <form id="join-form">
-        <label>Seu nome <input id="player-name" maxlength="20" required></label>
-        <label>Código da sala (opcional) <input id="room-code" maxlength="8"></label>
+      <form id="formulario-entrada">
+        <label>Seu nome <input id="nome-jogador" maxlength="20" required></label>
+        <label>Código da sala (opcional) <input id="codigo-informado" maxlength="8"></label>
         <button type="submit">Criar ou entrar</button>
       </form>
-      <p id="lobby-error"></p>
+      <p id="erro-entrada"></p>
     </section>
 
-    <section id="game" class="hidden">
-      <p>Sala: <strong id="room-label"></strong></p>
-      <p id="game-message"></p>
-      <p id="share-banner" class="hidden">Compartilhe o código da sala: <strong id="share-code"></strong></p>
-      <button id="leave-button" type="button">Sair da partida</button>
+    <section id="partida" class="oculto">
+      <p>Sala: <strong id="codigo-sala"></strong></p>
+      <p id="mensagem"></p>
+      <p id="aviso-codigo" class="oculto">Compartilhe o código da sala: <strong id="codigo-compartilhado"></strong></p>
+      <button id="botao-sair" type="button">Sair da partida</button>
 
-      <section id="placement-tools" class="hidden">
+      <section id="posicionamento" class="oculto">
         <h2>Posicione seus navios</h2>
-        <p id="placement-instruction"></p>
-        <button id="orientation-button" type="button">Direção: horizontal</button>
-        <button id="confirm-fleet" type="button" disabled>Confirmar frota</button>
+        <p id="instrucao-navio"></p>
+        <ol id="fila-navios" class="fila-navios" aria-label="Fila de posicionamento dos navios"></ol>
+        <div class="controles-posicionamento">
+          <button id="botao-direcao" class="botao-posicionamento" type="button" aria-label="Direção horizontal">
+            <span id="seta-direcao" class="icone-posicionamento" aria-hidden="true">→</span>
+            <span>Direção: <span id="texto-direcao">horizontal</span></span>
+          </button>
+          <button id="confirmar-frota" class="botao-posicionamento" type="button" disabled>
+            <span class="icone-posicionamento" aria-hidden="true">✓</span>
+            <span>Confirmar frota</span>
+          </button>
+        </div>
       </section>
 
-      <div class="boards">
-        <section>
+      <div class="tabuleiros">
+        <section class="area-propria">
           <h2>Seu tabuleiro</h2>
-          <div id="own-board" class="board"></div>
+          <div id="tabuleiro-proprio" class="tabuleiro tabuleiro-proprio"></div>
         </section>
         <section>
-          <h2 id="target-board-title">Tabuleiro adversário</h2>
-          <div id="target-board" class="board"></div>
+          <h2 id="titulo-tabuleiro-inimigo">Tabuleiro adversário</h2>
+          <div id="tabuleiro-inimigo" class="tabuleiro tabuleiro-inimigo"></div>
         </section>
       </div>
+      <section class="legenda" aria-labelledby="titulo-legenda">
+        <h2 id="titulo-legenda">Legenda</h2>
+        <ul id="itens-legenda" class="itens-legenda"></ul>
+      </section>
     </section>
   </main>
-  <script src="/static/game.js" defer></script>
+  <script src="/static/jogo.js" defer></script>
 </body>
 </html>

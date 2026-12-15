@@ -1,4 +1,5 @@
 body {
+  width: 100%;
   max-width: 1000px;
   margin: 20px auto;
   padding: 0 16px;
@@ -7,31 +8,149 @@ body {
   background: #f4f4f4;
 }
 
+* { box-sizing: border-box; box-shadow: none; }
+section, input, button { border: 0; }
+input { border: 1px solid #777; }
+
 section {
+  min-width: 0;
   margin: 16px 0;
   padding: 16px;
   background: white;
-  border: 1px solid #ccc;
 }
 
 label { display: block; margin: 8px 0; }
 input, button { padding: 8px; }
 button { cursor: pointer; }
-.hidden { display: none; }
-.boards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.board {
+button:disabled { cursor: default; }
+#mensagem, #instrucao-navio {
+  color: #2e7d32;
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+.botao-posicionamento {
+  display: inline-flex;
+  width: 112px;
+  height: 112px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #777;
+  border-radius: 0;
+  text-align: center;
+  white-space: normal;
+  vertical-align: top;
+}
+.controles-posicionamento {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.icone-posicionamento { font-size: 2rem; line-height: 1; }
+#confirmar-frota:enabled { border: 2px solid #2e7d32; }
+.oculto { display: none; }
+.tabuleiros { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tabuleiros > section { text-align: center; }
+.area-propria { background: whitesmoke; }
+.tabuleiro {
   display: grid;
+  width: 100%;
+  margin-inline: auto;
   grid-template-columns: repeat(11, minmax(0, 1fr));
   gap: 2px;
   max-width: 420px;
 }
-.axis, .cell { aspect-ratio: 1; text-align: center; }
-.axis { display: grid; place-items: center; font-size: 12px; }
-.cell { min-width: 0; padding: 0; }
-.ship { background: #8bc6e8; }
-.hit { background: #f28b82; }
-.miss { background: #ddd; }
+.coordenada, .casa { aspect-ratio: 1; text-align: center; }
+.coordenada { display: grid; place-items: center; font-size: 12px; }
+.casa { min-width: 0; padding: 0; }
+.tabuleiro-proprio .casa { background: #bbdefb; }
+.tabuleiro-proprio .casa.navio { background: var(--cor-navio); }
+.tabuleiro-proprio .casa.navio:not(:disabled) { cursor: pointer; }
+.tabuleiro-proprio .casa.acerto { background: #e53935; color: white; }
+.tabuleiro-proprio .casa.agua { background: #ddd; }
+.fila-navios {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.navio-fila {
+  display: flex;
+  align-items: center;
+  min-width: 112px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 4px;
+  background: #eee;
+  color: #666;
+  font-size: 13px;
+  text-align: center;
+}
+.previa-navio { display: flex; gap: 2px; }
+.segmento-navio { width: 14px; height: 14px; background: #bdbdbd; }
+.navio-fila.atual {
+  background: #e8f1fb;
+  color: #222;
+  outline: 2px solid var(--cor-navio);
+}
+.navio-fila.atual .segmento-navio { background: var(--cor-navio); }
+.nome-navio { font-weight: bold; }
+.tabuleiro-inimigo .casa.navio-afundado {
+  background: var(--cor-navio);
+  color: white;
+  font-weight: bold;
+}
+.tabuleiro-inimigo.disponivel .casa:not(.acerto):not(.agua) { background: #90caf9; }
+.tabuleiro-inimigo.aguardando .casa:not(.acerto):not(.agua) { background: #e0e0e0; }
+.tabuleiro-inimigo .casa.agua { background: #ffcc80; color: #6d4c41; }
+.legenda { margin-top: 12px; }
+.legenda h2 { text-align: center; }
+.itens-legenda {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.itens-legenda li { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.legenda-quadrado {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  padding: 0;
+}
+.legenda-quadrado.agua { background: #ffcc80; color: #6d4c41; }
+.legenda-quadrado.navio-afundado {
+  background: var(--cor-navio);
+  color: white;
+  font-weight: bold;
+}
+.navio { background: var(--cor-navio); }
+.acerto { background: #e53935; color: white; font-weight: bold; }
+.agua { background: #ddd; }
+
+@media (min-width: 651px) and (max-width: 1100px) {
+  #partida { padding: 12px; }
+  .tabuleiros { gap: 12px; }
+  .tabuleiros > section { padding: 10px; }
+  .tabuleiro { max-width: min(100%, 62vh, 500px); }
+}
 
 @media (max-width: 650px) {
-  .boards { grid-template-columns: 1fr; }
+  body { margin: 8px auto; padding: 0 8px; }
+  section { margin: 10px 0; padding: 12px; }
+  .tabuleiros { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tabuleiros > section { margin: 0; padding: 10px; }
+  .tabuleiro { max-width: min(100%, 48vh, 420px); gap: 1px; }
+  .coordenada { font-size: clamp(9px, 2.7vw, 12px); }
+  label input { display: block; width: 100%; margin-top: 4px; }
 }
