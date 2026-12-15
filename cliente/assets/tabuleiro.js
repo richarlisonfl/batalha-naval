@@ -11,17 +11,17 @@ export function desenharTela(estado, acoes) {
   obterElemento("aviso-codigo").classList.toggle("oculto", partida.jogadores.length !== 1);
 
   if (partida.fase === "aguardando") {
-    obterElemento("mensagem").textContent = "Aguardando o segundo jogador.";
+    obterElemento("msg").textContent = "Aguardando o segundo jogador.";
   } else if (partida.fase === "posicionando") {
-    obterElemento("mensagem").textContent = partida.pronto[partida.indiceJogador]
+    obterElemento("msg").textContent = partida.pronto[partida.indiceJogador]
       ? "Frota confirmada. Aguardando o adversário."
       : "Coloque os navios no seu tabuleiro.";
   } else if (partida.fase === "em_andamento") {
-    obterElemento("mensagem").textContent = partida.vez === partida.indiceJogador
+    obterElemento("msg").textContent = partida.vez === partida.indiceJogador
       ? "Sua vez: escolha uma casa no tabuleiro adversário."
       : `Vez de ${adversario}.`;
   } else {
-    obterElemento("mensagem").textContent = partida.motivoFim === "desconexao"
+    obterElemento("msg").textContent = partida.motivoFim === "desconexao"
       ? (partida.vencedor === partida.indiceJogador
         ? "O adversário saiu. Você venceu!"
         : "Partida encerrada.")

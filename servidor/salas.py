@@ -78,9 +78,9 @@ async def transmitir_estado(sala: Sala) -> None:
     ))
 
 
-async def recusar(conexao: web.WebSocketResponse, mensagem: str) -> None:
-    registrador.warning("Ação recusada: %s", mensagem)
-    await enviar_json(conexao, {"tipo": "erro", "mensagem": mensagem})
+async def recusar(conexao: web.WebSocketResponse, msg: str) -> None:
+    registrador.warning("Ação recusada: %s", msg)
+    await enviar_json(conexao, {"tipo": "erro", "msg": msg})
 
 
 async def entrar_na_sala(
@@ -117,14 +117,14 @@ async def entrar_na_sala(
     return sala, jogador
 
 
-async def tratar_mensagem(sala: Sala, jogador: Jogador, dados: Any) -> None:
+async def tratar_msg(sala: Sala, jogador: Jogador, dados: Any) -> None:
     if not isinstance(dados, dict):
         await recusar(jogador.conexao, "Mensagem inválida.")
         return
 
     indice = indice_jogador(sala, jogador)
-    tipo_mensagem = dados.get("tipo")
-    if tipo_mensagem == "posicionar":
+    tipo_msg = dados.get("tipo")
+    if tipo_msg == "posicionar":
         if sala.fase != "posicionando":
             await recusar(jogador.conexao, "Ainda não é possível posicionar os navios.")
             return
@@ -144,7 +144,7 @@ async def tratar_mensagem(sala: Sala, jogador: Jogador, dados: Any) -> None:
         await transmitir_estado(sala)
         return
 
-    if tipo_mensagem == "disparar":
+    if tipo_msg == "disparar":
         coordenada = interpretar_coordenada(dados)
         if coordenada is None:
             await recusar(jogador.conexao, "Coordenada inválida.")
@@ -182,10 +182,10 @@ async def atender_websocket(requisicao: web.Request) -> web.WebSocketResponse:
     jogador: Jogador | None = None
 
     try:
-        async for mensagem in conexao:
-            if mensagem.type == WSMsgType.TEXT:
+        async for msg in conexao:
+            if msg.type == WSMsgType.TEXT:
                 try:
-                    dados = json.loads(mensagem.data)
+                    dados = json.loads(msg.data)
                 except json.JSONDecodeError:
                     await recusar(conexao, "JSON inválido.")
                     continue
@@ -199,8 +199,8 @@ async def atender_websocket(requisicao: web.Request) -> web.WebSocketResponse:
                     else:
                         await recusar(conexao, "Entre em uma sala antes de jogar.")
                 elif jogador is not None:
-                    await tratar_mensagem(sala, jogador, dados)
-            elif mensagem.type == WSMsgType.ERROR:
+                    await tratar_msg(sala, jogador, dados)
+            elif msg.type == WSMsgType.ERROR:
                 registrador.warning("Erro no WebSocket: %s", conexao.exception())
     finally:
         if sala is not None and jogador is not None:
