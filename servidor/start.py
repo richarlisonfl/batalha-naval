@@ -39,4 +39,4 @@ if __name__ == "__main__":
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    web.run_app(criar_aplicacao(), host="0.0.0.0", port=8080)
+    web.run_app(criar_aplicacao(), host="172.16.12.7", port=8080)

@@ -4,16 +4,13 @@ from servidor.jogo import FROTA, Jogador, Sala, validar_frota
 
 
 def frota_valida():
-    return [
-        {
-            "identificador": identificador,
-            "casas": [
-                {"linha": indice, "coluna": coluna}
-                for coluna in range(navio["tamanho"])
-            ],
-        }
-        for indice, (identificador, navio) in enumerate(FROTA.items())
-    ]
+    frota = []
+    for linha, navio in enumerate(FROTA.values()):
+        casas = []
+        for coluna in range(navio["tamanho"]):
+            casas.append({"linha": linha, "coluna": coluna})
+        frota.append({"identificador": navio["identificador"], "casas": casas})
+    return frota
 
 
 class ValidacaoFrotaTests(unittest.TestCase):
@@ -75,8 +72,14 @@ class DisparosTests(unittest.TestCase):
 
     def test_rejeita_disparo_repetido(self):
         sala = self.criar_sala()
-        sala.disparar(0, (9, 9))
-        sala.disparar(1, (8, 9))
+
+        acertou, erro = sala.disparar(0, (9, 9))
+        self.assertFalse(acertou)
+        self.assertIsNone(erro)
+
+        acertou, erro = sala.disparar(1, (8, 9))
+        self.assertFalse(acertou)
+        self.assertIsNone(erro)
 
         _, erro = sala.disparar(0, (9, 9))
 
